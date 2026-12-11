@@ -19,12 +19,16 @@ static char parada_id[17];
 static bool liberar_pendiente;
 static struct sockaddr_in destino;
 static heartbeat_guard_t vigilancia;
+static uint32_t udp_enviados;
+static uint32_t udp_errores;
+static uint32_t udp_sin_wifi;
+static int64_t udp_diag_ultimo_us;
 
 static void red_evento(void *arg, esp_event_base_t base, int32_t id, void *data)
 {
     if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
         ip_event_got_ip_t *evento = data;
-        ESP_LOGI("telemetria", "IP " IPSTR ", destino 10.7.120.133 UDP 4213",
+        ESP_LOGI("telemetria", "IP " IPSTR ", destino 192.0.2.1 UDP 4213",
                  IP2STR(&evento->ip_info.ip));
         xEventGroupSetBits(estado, BIT0);
     } else if (base == WIFI_EVENT &&
@@ -57,7 +61,7 @@ void telemetria_init(void)
     ESP_ERROR_CHECK(esp_wifi_set_config(WIFI_IF_STA, &config));
     destino.sin_family = AF_INET;
     destino.sin_port = htons(4213);
-    destino.sin_addr.s_addr = inet_addr("10.7.120.133");
+    destino.sin_addr.s_addr = inet_addr("192.0.2.1");
     fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
     ESP_ERROR_CHECK(fd < 0 ? ESP_FAIL : ESP_OK);
     comandos_fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
@@ -139,7 +143,19 @@ const char *telemetria_parada_id(void)
 void telemetria_send(const char *json)
 {
     if (xEventGroupGetBits(estado) & BIT0) {
-        sendto(fd, json, strlen(json), MSG_DONTWAIT, (struct sockaddr *)&destino, sizeof destino);
+        int enviados = sendto(fd, json, strlen(json), MSG_DONTWAIT,
+                              (struct sockaddr *)&destino, sizeof destino);
+        if (enviados == (int)strlen(json)) udp_enviados++;
+        else udp_errores++;
+        int64_t ahora = esp_timer_get_time();
+        if (ahora - udp_diag_ultimo_us >= 2000000) {
+            udp_diag_ultimo_us = ahora;
+            ESP_LOGI("telemetria", "UDP 4213 destino 192.0.2.1: enviados=%lu errores=%lu sin_wifi=%lu ultimo=%d",
+                     (unsigned long)udp_enviados, (unsigned long)udp_errores,
+                     (unsigned long)udp_sin_wifi, enviados);
+        }
+    } else {
+        udp_sin_wifi++;
     }
 }
 

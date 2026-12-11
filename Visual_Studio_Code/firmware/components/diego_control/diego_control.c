@@ -20,21 +20,29 @@ static float limitar(float valor, float minimo, float maximo)
     return fmaxf(minimo, fminf(maximo, valor));
 }
 
-static float mezclar(float colectivo, int maximo, const float u[3], int pwm[4])
+// Ensayo: primero reparte el margen a roll/pitch; yaw usa el margen restante.
+// El límite de yaw es una hipótesis sin validar, no una garantía de vuelo.
+static float factor_admisible(const float base[4], const float delta[4], int maximo)
 {
-    const float delta[4] = {
-        -u[0]-u[1]-u[2], -u[0]+u[1]+u[2],
-         u[0]+u[1]-u[2],  u[0]-u[1]+u[2]
-    };
     float escala = 1.0f;
     for (int i = 0; i < 4; i++) {
-        if (delta[i] > 0) escala = fminf(escala, (maximo-colectivo)/delta[i]);
-        if (delta[i] < 0) escala = fminf(escala, (1000.0f-colectivo)/delta[i]);
+        if (delta[i] > 0) escala = fminf(escala, (maximo-base[i])/delta[i]);
+        if (delta[i] < 0) escala = fminf(escala, (1000.0f-base[i])/delta[i]);
     }
-    for (int i = 0; i < 4; i++) {
-        pwm[i] = lroundf(limitar(colectivo+escala*delta[i], 1000, (float)maximo));
-    }
-    return escala;
+    return limitar(escala, 0, 1);
+}
+static float mezclar(float colectivo, int maximo, const float u[3], int pwm[4])
+{
+    const float rp[4] = {-u[0]-u[1], -u[0]+u[1], u[0]+u[1], u[0]-u[1]};
+    const float yaw = limitar(u[2], -50.0f, 50.0f);
+    const float dy[4] = {-yaw, yaw, -yaw, yaw};
+    float base[4] = {colectivo, colectivo, colectivo, colectivo};
+    float alpha = factor_admisible(base, rp, maximo);
+    for (int i = 0; i < 4; i++) base[i] += alpha*rp[i];
+    float beta = factor_admisible(base, dy, maximo);
+    for (int i = 0; i < 4; i++) pwm[i] = lroundf(limitar(base[i]+beta*dy[i], 1000, (float)maximo));
+    // Congelar integrales si se limitó cualquier eje, incluido el límite de yaw.
+    return fminf(fminf(alpha, beta), fabsf(u[2]) > 50.0f ? 0.999f : 1.0f);
 }
 
 bool diego_control_paso(diego_control_t *control, bool habilitado, float dt,

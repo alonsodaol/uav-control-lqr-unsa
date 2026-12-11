@@ -35,6 +35,34 @@ udp.on('message', (buffer, remoto) => {
   } catch {}
 });
 udp.bind(4213);
+// La captura rápida se realiza en el servidor, independientemente del navegador.
+const rapido = dgram.createSocket('udp4');
+let rapidoDisponible = false, ultimoRapido = 0, capturaRapida = null;
+rapido.on('error', error => { rapidoDisponible = false; console.error('UDP 4215:', error.message); });
+rapido.on('listening', () => { rapidoDisponible = true; console.log('Diagnóstico rápido: UDP 4215'); });
+rapido.on('message', (buffer, remoto) => {
+  if (buffer.length > 1200 || !direccionPlaca || remoto.address !== direccionPlaca) return;
+  try {
+    const p = JSON.parse(buffer.toString('utf8'));
+    if (!Number.isInteger(p.seq) || !Number.isFinite(p.t_us) || !Number.isFinite(p.dt) || !Array.isArray(p.x) || p.x.length !== 6 || !p.x.every(Number.isFinite) || !Array.isArray(p.pwm) || p.pwm.length !== 4 || !p.pwm.every(Number.isFinite)) return;
+    ultimoRapido = Date.now();
+    const c = capturaRapida;
+    if (!c || !c.activa) return;
+    if (c.ultimaSecuencia !== null && p.t_us > c.ultimoTiempo && p.seq > c.ultimaSecuencia + 1) c.huecos += p.seq - c.ultimaSecuencia - 1;
+    if (c.ultimoTiempo !== null && p.t_us < c.ultimoTiempo) c.reinicios++;
+    c.ultimaSecuencia = p.seq;
+    c.ultimoTiempo = p.t_us;
+    c.muestras.push({recibido_utc: new Date().toISOString(), origen: remoto.address, muestra: p});
+    if (c.muestras.length >= 18000) { c.activa = false; c.motivo = 'Límite de muestras'; }
+  } catch {}
+});
+rapido.bind(4215, '0.0.0.0');
+function estadoRapido() {
+  if (capturaRapida?.activa && Date.now() - capturaRapida.inicio >= 300000) { capturaRapida.activa = false; capturaRapida.motivo = 'Límite de cinco minutos'; }
+  return {disponible: rapidoDisponible, senal_reciente: Date.now() - ultimoRapido < 1500,
+    activa: capturaRapida?.activa || false, muestras: capturaRapida?.muestras.length || 0,
+    huecos: capturaRapida?.huecos || 0, reinicios: capturaRapida?.reinicios || 0, motivo: capturaRapida?.motivo || null};
+}
 // Latido desde el mismo socket/IP que las ordenes; sin telemetria reciente no
 // se presume que la ruta de vuelta funcione. No depende de tener una pestaÃ±a abierta.
 const latido = Buffer.from('UAV_HB_V1');
@@ -53,6 +81,28 @@ http.createServer(async (req, res) => {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   if (!['127.0.0.1:8083', 'localhost:8083'].includes(req.headers.host)) return json(res, 403, { error: 'Host invÃ¡lido' });
   if (req.method === 'GET' && req.url === '/estado') return json(res, 200, ultimo && Date.now() - ultimo.ts < 1500 ? ultimo : null);
+  if (req.url === '/rapido/estado' && req.method === 'GET') return json(res, 200, estadoRapido());
+  if (req.url === '/rapido/iniciar' || req.url === '/rapido/detener') {
+    if (req.method !== 'POST') return json(res, 405, {error: 'Método inválido'});
+    if (!['http://127.0.0.1:8083','http://localhost:8083'].includes(req.headers.origin)) return json(res, 403, {error: 'Usa el visor local'});
+    if (req.url === '/rapido/iniciar') {
+      if (capturaRapida?.activa) return json(res, 409, {error: 'Ya hay una captura activa'});
+      if (capturaRapida && capturaRapida.muestras.length && !capturaRapida.descargada) return json(res, 409, {error: 'Descarga primero el registro anterior'});
+      if (!rapidoDisponible || Date.now() - ultimoRapido >= 1500) return json(res, 409, {error: 'Sin paquetes rápidos recientes; comprueba firmware, red y puerto 4215'});
+      capturaRapida = {activa:true, inicio:Date.now(), muestras:[], huecos:0, reinicios:0, ultimaSecuencia:null, ultimoTiempo:null, motivo:null, descargada:false};
+    } else {
+      if (!capturaRapida) return json(res, 409, {error: 'No hay registro'});
+      capturaRapida.activa = false; capturaRapida.motivo = 'Detenido por el usuario';
+    }
+    return json(res, 200, estadoRapido());
+  }
+  if (req.url === '/rapido/descargar' && req.method === 'GET') {
+    if (!capturaRapida || capturaRapida.activa) return json(res, 409, {error:'Detén primero el registro'});
+    capturaRapida.descargada = true;
+    res.writeHead(200, {'Content-Type':'application/x-ndjson; charset=utf-8','Content-Disposition':'attachment; filename="registro-rapido.jsonl"'});
+    for (const muestra of capturaRapida.muestras) res.write(JSON.stringify(muestra) + '\n');
+    return res.end();
+  }
   if (req.url === '/parada' || req.url === '/liberar-parada') {
     if (req.method === 'GET') return json(res, 200, { ...parada.estado(), placaConocida: !!direccionPlaca });
     if (req.method !== 'POST') return json(res, 405, { error: 'MÃ©todo invÃ¡lido' });

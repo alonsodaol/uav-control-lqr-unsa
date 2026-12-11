@@ -8,6 +8,7 @@
 #include "lqr_config.h"
 #include "diego_sombra.h"
 #include "diego_control.h"
+#include "registro_rapido.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
@@ -30,6 +31,7 @@ void app_main(void)
     flysky_init();
     imu_init();
     telemetria_init();
+    registro_rapido_iniciar();
     imu_cal_iniciar();
     actualizacion_init();
     printf("UAV S3 revision 2026-12-10 | control=%s | actuar=%d | PWM=%d..%d | IMU SDA8 SCL9\n",
@@ -43,6 +45,7 @@ void app_main(void)
     diego_control_t control_diego = {0};
     int64_t previo = esp_timer_get_time(), envio = 0;
     int64_t inicio = previo;
+    uint32_t secuencia_registro = 0;
     TickType_t despertar = xTaskGetTickCount();
     while (1) {
         bool armado_al_inicio = armado;
@@ -168,6 +171,15 @@ void app_main(void)
             colectivo = LQR_PWM_MIN;
         }
         motores_individuales_us(pwm);
+        registro_muestra_t muestra = {.secuencia=secuencia_registro++, .tiempo_us=ahora,
+            .dt=dt, .escala=escala, .colectivo=colectivo, .imu_valida=imu_valida,
+            .armado=armado, .red_segura=red_segura};
+        memcpy(muestra.estado, estado, sizeof estado);
+        memcpy(muestra.referencia, referencia, sizeof referencia);
+        memcpy(muestra.correccion, correccion_diego, sizeof correccion_diego);
+        memcpy(muestra.ch, ch, sizeof ch);
+        memcpy(muestra.pwm, pwm, sizeof pwm);
+        registro_rapido_encolar(&muestra);
         led_estado(LQR_ACTUAR ? armado : mando_habilitado);
         actualizacion_estado(!armado && !mando_habilitado && (!receptor || (!ch5 && ch[2]<=1050)));
 

@@ -1,0 +1,46 @@
+{
+  "masa": 1.039,
+  "brazoX": 0.160875,
+  "brazoY": 0.1595,
+  "kappa": null,
+  "inercia": [
+    0.0221,
+    0.0221,
+    0.0366
+  ],
+  "qAngulo": [
+    80,
+    80,
+    40
+  ],
+  "qVelocidad": [
+    8,
+    8,
+    8
+  ],
+  "rTorque": [
+    50,
+    50,
+    50
+  ],
+  "pendiente": [
+    null,
+    null,
+    null,
+    null
+  ],
+  "signoYaw": [
+    -1,
+    1,
+    -1,
+    1
+  ],
+  "pwmMin": 1000,
+  "pwmMax": 2000,
+  "referenciaGrados": 10,
+  "corteGrados": 60,
+  "yawGradosSegundo": 20,
+  "medidos": false,
+  "actuar": true,
+  "controlador": "diego"
+}

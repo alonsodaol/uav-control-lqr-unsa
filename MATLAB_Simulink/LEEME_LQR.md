@@ -3,8 +3,8 @@
 ## Abrir
 En MATLAB, cambie a esta carpeta y ejecute `abrir_lqr_interactivo`. En la ventana, introduzca una altura entre 0 y 3 m y presione Enter; pulse INICIAR. Active VIENTO o MANGUERA durante la ejecucion y pulse nuevamente para retirarlos. El programa pretende seguir el reloj, pero no garantiza tiempo real determinista.
 
-## Fundamento y bibliografia
-Juan C. Cutipa-Luque, Sistemas de Control Avanzado, Temas 14 y 15, pp. 2 y 13-14: modelo de espacio de estados, u=-Gx, funcional cuadratico y ecuacion algebraica de Riccati. Aqui se emplea su equivalente discreto y dos subsistemas por eje con estados completos; no se implementa filtro de Kalman, LQG, MRAC ni integral.
+## Control aplicado
+Se utiliza control LQR discreto basado en un modelo de espacio de estados y una funcion de costo cuadratica. Se resuelve la ecuacion de Riccati para obtener las ganancias; se emplean dos subsistemas por eje con estados completos. No se implementa filtro de Kalman, LQG, MRAC ni integral.
 
 Ts=0.05 s. A=[1 Ts;0 1]. Altura: estado [z-z_ref; velocidad_z], B=[Ts^2/2;Ts], entrada aceleracion ideal. Q=diag(4,2), R=1; K=[1.88122411 2.35200984]. Actitud: estado [angulo; velocidad angular], B=[Ts^2/2;Ts]/I, con I=0.0221 kg m^2 supuesto. Q=diag(1,0.2), R=4; K=[0.37004822 0.20914891]. El comando se satura. `calcular_ganancias_lqr.m` recalcula con dlqr si esta disponible Control System Toolbox.
 

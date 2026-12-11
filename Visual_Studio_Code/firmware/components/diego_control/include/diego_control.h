@@ -1,0 +1,14 @@
+#pragma once
+#include <stdbool.h>
+
+typedef struct {
+    float integral[3];
+} diego_control_t;
+
+void diego_control_reiniciar(diego_control_t *control);
+// Estado [roll,pitch,yaw,p,q,r] en rad y rad/s. Referencia angular en rad.
+// Salida de realimentación en us, orden M1,M2,M3,M4. Sin acceso a hardware.
+bool diego_control_paso(diego_control_t *control, bool habilitado, float dt,
+                        const float estado[6], const float referencia[3],
+                        float colectivo_us, int pwm_max, int pwm[4],
+                        float correccion_us[3], float *escala);

@@ -3,7 +3,7 @@ from scipy.linalg import solve_discrete_are
 import matplotlib; matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from pathlib import Path
-D=Path(r'C:\ALONSO\dron control avanzado\SIMULACION_UAV\LQR_INTERACTIVO');dt=.05;A=np.array([[1.,dt],[0.,1.]]);B=np.array([[dt**2/2],[dt]]);I=.0221
+D=Path(__file__).resolve().parent;dt=.05;A=np.array([[1.,dt],[0.,1.]]);B=np.array([[dt**2/2],[dt]]);I=.0221
 K=lambda B,Q,R:np.linalg.solve(R+B.T@solve_discrete_are(A,B,Q,R)@B,B.T@solve_discrete_are(A,B,Q,R)@A)
 kz=K(B,np.diag([4.,2.]),np.array([[1.]])); kr=K(B/I,np.diag([1.,.2]),np.array([[4.]]))
 t=np.arange(0,22+dt/2,dt); z=np.zeros(2); roll=np.zeros(2);pitch=np.zeros(2); rows=[]

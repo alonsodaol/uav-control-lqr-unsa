@@ -28,4 +28,4 @@ Altura: e=[z-zref; zdot], entrada LQR aceleración a=-Kz e; fuerza ideal T=m(g+a
 5. Integrar y verificar el LQR en HIL sobre ESP32, incluyendo pérdidas de comunicación y plazos; ensayos seguros de banco antes de cualquier prueba física de vuelo.
 
 ## Resultados y procedencia
-Las gráficas en graficas_respuesta_lqr.png y respuesta_lqr.csv representan un escenario teórico calculado con el mismo modelo simplificado. No son mediciones experimentales. La simulación HIL PID anterior está en ../HIL. El modelo anterior LQR+I usa 2,5 kg y no representa directamente este dron. Las extensiones MRAC guardadas no fueron validadas aquí.
+Las gráficas en graficas_respuesta_lqr.png y respuesta_lqr.csv representan un escenario teórico calculado con el mismo modelo simplificado. No son mediciones experimentales. La simulación HIL PID anterior está en HIL/. El modelo anterior LQR+I usa 2,5 kg y no representa directamente este dron. Las extensiones MRAC guardadas no fueron validadas aquí.

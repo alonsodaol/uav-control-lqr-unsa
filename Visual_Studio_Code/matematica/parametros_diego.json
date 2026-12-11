@@ -1,0 +1,61 @@
+{
+  "fechaRevision": "2026-12-04",
+  "fuenteSimulacion": "https://github.com/Diegui3o/DroneStabilizer/tree/ead26d7590a6dcaac14f873784d42ca389885b4e",
+  "fuenteFirmware": "https://github.com/Diegui3o/Artheris_Drone/tree/1b1cc2a95f1f779236af836001892035805e8776",
+  "perfilNominal": "diseno12",
+  "perfiles": {
+    "diseno12": {
+      "archivo": "main.py",
+      "masaKg": 1.0,
+      "inerciaKgM2": [0.0221, 0.0221, 0.0366],
+      "qDiagonal": [10,10,10,1,1,1,10,10,10,1,1,1],
+      "rDiagonal": [1,1,1,1],
+      "estado": "x y z u v w phi theta psi p q r",
+      "entrada": "empuje tau_x tau_y tau_z"
+    },
+    "planta12": {
+      "archivo": "simulation.py, run_simulation",
+      "masaKg": 1.1,
+      "inerciaKgM2": [0.0231, 0.0281, 0.0356]
+    },
+    "caja9": {
+      "archivo": "riccati.py",
+      "masaKg": 1.1,
+      "dimensionesCajaM": [0.63, 0.63, 0.10],
+      "inerciaKgM2": [0.03729916666666667, 0.03729916666666667, 0.072765],
+      "qDiagonal": [0.02,0.01,0.1,0.12,0.05,0.1,10,10,10],
+      "rDiagonal": [1,1,0.1],
+      "estado": "phi theta psi p q r integral_phi integral_theta integral_psi",
+      "entrada": "tau_x tau_y tau_z"
+    }
+  },
+  "firmwarePublicado": {
+    "rxGpio": [4,5,6,7,15,16],
+    "motorGpio": [10,11,12,13],
+    "sda": 8,
+    "scl": 9,
+    "pwmHz": 200,
+    "pwmUs": [1000,2000],
+    "periodoControlUs": 1000,
+    "periodoEstimadorUs": 4300,
+    "ki": [0.1,0.1,0],
+    "escalaSalida": 120,
+    "kalman": {"Q_angle":0.001,"Q_bias":0.003,"R_measure":0.03},
+    "gyroRangoDps": 500,
+    "gyroDivisorPublicado": 131,
+    "gyroDivisorSegunFabricante": 65.5,
+    "acelerometroRangoG": 8,
+    "acelerometroDivisor": 4096,
+    "mezclaColectivoRollPitchYaw": [[1,-1,-1,-1],[1,-1,1,1],[1,1,1,-1],[1,1,-1,1]],
+    "pendienteEmpujeNPorUs": null,
+    "kappaM": null
+  },
+  "plataformaUsuario": {
+    "masaKg":1.039,
+    "masaBateriaKg":0.320,
+    "posicionMotorXYMetros": [[0.1625,-0.1655],[-0.158,-0.162],[-0.156,0.154],[0.167,0.1565]],
+    "giroVistoDesdeArriba": ["antihorario","horario","antihorario","horario"],
+    "inerciaNominalAnteriorKgM2": [0.02,0.02,0.04]
+  },
+  "alcance": "Las inercias de Diego son referencias de sus modelos. El perfil diseno12 aporta las inercias nominales al diseño local de seis estados. La masa y geometría proceden del usuario. Q y R locales pertenecen al modelo local. Los coeficientes publicados del firmware se documentan para comparación. La caracterización física de actuadores sigue pendiente."
+}

@@ -28,7 +28,7 @@ Un vehículo aéreo no tripulado (UAV) es una aeronave que opera sin un piloto a
 Para el modelo de cuerpo rígido se consideran seis grados de libertad, tres de posición y tres de orientación, accionados por cuatro rotores. En la configuración convencional el sistema es subactuado: no se pueden imponer de manera independiente y simultánea fuerzas arbitrarias en todos los ejes. La traslación horizontal se consigue principalmente inclinando el empuje total, lo que acopla posición y actitud~\cite{rinaldi}.
 \begin{center}
 \includegraphics[width=0.8\columnwidth,height=0.24\textheight,keepaspectratio]{imagenes/drone_diagrama_glosome.jpg}\\
-{\footnotesize Figura de referencia: componentes de otro cuadricóptero; no representa el cableado ni el inventario del prototipo. Glosome, \textit{Drone Diagram}, Wikimedia Commons, CC BY-SA 4.0~\cite{glosome}; sin modificaciones.}
+\refstepcounter{figure}{\footnotesize Fig. \thefigure. Figura de referencia: componentes de otro cuadricóptero; no representa el cableado ni el inventario del prototipo. Glosome, \textit{Drone Diagram}, Wikimedia Commons, CC BY-SA 4.0~\cite{glosome}; sin modificaciones.}
 \end{center}
 La figura muestra un ejemplo genérico; la imagen original identifica motores, ESC, control de vuelo y batería, además de componentes que no se afirman instalados en nuestro prototipo. Las fotografías del equipo y su esquema de conexiones aparecen en la sección de plataforma.
 
@@ -224,11 +224,17 @@ M4 & 0,1670 & 0,1565 & 13 & Horario \\ \hline
 \end{tabularx}\end{center}
 \begin{center}\begin{minipage}{\columnwidth}\centering
 \includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image1.png}\par\smallskip
-{\footnotesize\raggedright Figura 1. Geometría a partir de las mediciones del equipo. El dibujo no es un plano dimensional completo.\par}
+\refstepcounter{figure}\label{fig:geometria}{\footnotesize\raggedright Fig. \thefigure. Geometría a partir de las mediciones del equipo. El dibujo no es un plano dimensional completo.\par}
 \end{minipage}\end{center}
 
 El receptor FS-iA6B se conectó a GPIO 4, 5, 6, 7, 15 y 16 para CH1--CH6. El MPU6050 utilizó SDA en GPIO 8 y SCL en GPIO 9. Según las pruebas comunicadas, la interfaz mostró cambios de los canales y de roll/pitch al inclinar el dron; los cuatro motores se accionaron en banco. Se observaron oscilaciones y desplazamiento lateral en intentos de elevación. Estas observaciones no constituyen una medición cuantitativa de estabilidad.
 
+
+
+\begin{center}\begin{minipage}{\columnwidth}\centering
+\includegraphics[width=\columnwidth,height=0.28\textheight,keepaspectratio]{imagenes/plano_motores.png}\par\smallskip
+\refstepcounter{figure}\label{fig:plano}{\footnotesize\raggedright Fig. \thefigure. Plano esquemático en vista superior con proyecciones aproximadas desde el punto de equilibrio con batería. Los sentidos de giro fueron comunicados por el equipo, observados desde arriba. No es un plano de fabricación ni representa las cotas verticales.\par}
+\end{minipage}\end{center}
 
 \subsection{Asignación geométrica de fuerzas para el prototipo}
 A partir de los brazos horizontales de la tabla anterior y la convención $x$ adelante, $y$ izquierda y $z$ arriba, la suma de momentos producidos por fuerzas verticales es:
@@ -270,7 +276,7 @@ El esquema reúne el pinout comunicado para la versión ESP32-S3. Las líneas re
 
 \begin{center}\begin{minipage}{\columnwidth}\centering
 \includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image16.png}\par\smallskip
-{\footnotesize\raggedright Figura 5. Conexiones funcionales entre receptor, ESP32-S3, MPU6050, ESC y laptop. Fuente: registro del equipo.\par}
+\refstepcounter{figure}{\footnotesize\raggedright Fig. \thefigure. Conexiones funcionales entre receptor, ESP32-S3, MPU6050, ESC y laptop. Fuente: registro del equipo.\par}
 \end{minipage}\end{center}
 
 La alimentación de los motores pasa por los ESC; el ESP32 no alimenta directamente los motores. El equipo informó una tierra común. El esquema no establece qué módulo regulador o salida BEC alimenta cada circuito: antes de energizar se deben verificar tensiones, polaridad, niveles lógicos compatibles con 3,3 V y tierras en el montaje real. El GPIO del LED RGB depende de la variante de placa y no está confirmado.
@@ -294,42 +300,42 @@ Las imágenes siguientes proceden del registro fotográfico del equipo y muestra
 
 \begin{center}\begin{minipage}{\columnwidth}\centering
 \includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image5.png}\par\smallskip
-{\footnotesize\raggedright Fotografía A. Vista general del cuadricóptero durante una etapa de montaje. Fuente: archivo del informe de fase II del equipo.\par}
+\refstepcounter{figure}{\footnotesize\raggedright Fig. \thefigure. Vista general del cuadricóptero durante una etapa de montaje. Fuente: archivo del informe de fase II del equipo.\par}
 \end{minipage}\end{center}
 
 \begin{center}\begin{minipage}{\columnwidth}\centering
 \includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image6.png}\par\smallskip
-{\footnotesize\raggedright Fotografía B. Conjunto central: placa de control, receptor y cableado en la estructura. Fuente: registro del equipo.\par}
+\refstepcounter{figure}{\footnotesize\raggedright Fig. \thefigure. Conjunto central: placa de control, receptor y cableado en la estructura. Fuente: registro del equipo.\par}
 \end{minipage}\end{center}
 
 \begin{center}\begin{minipage}{\columnwidth}\centering
 \includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image7.png}\par\smallskip
-{\footnotesize\raggedright Fotografía C. Módulo MPU6050 en placa perforada; la flecha verde señala el frente indicado para el montaje. Fuente: fotografía compartida por el equipo.\par}
+\refstepcounter{figure}{\footnotesize\raggedright Fig. \thefigure. Módulo MPU6050 en placa perforada; la flecha verde señala el frente indicado para el montaje. Fuente: fotografía compartida por el equipo.\par}
 \end{minipage}\end{center}
 
 \begin{center}\begin{minipage}{\columnwidth}\centering
 \includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image8.png}\par\smallskip
-{\footnotesize\raggedright Fotografía D. ESC identificado visualmente con capacidad nominal de 30 A. Fuente: fotografía compartida por el equipo.\par}
+\refstepcounter{figure}{\footnotesize\raggedright Fig. \thefigure. ESC identificado visualmente con capacidad nominal de 30 A. Fuente: fotografía compartida por el equipo.\par}
 \end{minipage}\end{center}
 
 \begin{center}\begin{minipage}{\columnwidth}\centering
 \includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image9.png}\par\smallskip
-{\footnotesize\raggedright Fotografía E. Batería empleada en la plataforma; etiqueta 3S y 4500 mAh. Fuente: fotografía compartida por el equipo.\par}
+\refstepcounter{figure}{\footnotesize\raggedright Fig. \thefigure. Batería empleada en la plataforma; etiqueta 3S y 4500 mAh. Fuente: fotografía compartida por el equipo.\par}
 \end{minipage}\end{center}
 
 \subsection{Evidencia de la interfaz de telemetría}
 \begin{center}\begin{minipage}{\columnwidth}\centering
 \includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image10.png}\par\smallskip
-{\footnotesize\raggedright Captura A. Interfaz web en una prueba: se muestran lecturas del transmisor y órdenes calculadas a motores. M2 aparece en 1000 \ensuremath{\mu}s; la captura no mide el pulso eléctrico ni la velocidad real.\par}
+\refstepcounter{figure}{\footnotesize\raggedright Fig. \thefigure. Interfaz web en una prueba: se muestran lecturas del transmisor y órdenes calculadas a motores. M2 aparece en 1000 \ensuremath{\mu}s; la captura no mide el pulso eléctrico ni la velocidad real.\par}
 \end{minipage}\end{center}
 
 La interfaz permite visualizar los canales y órdenes para relacionar una acción del transmisor con el comportamiento observado. Se conservan los datos tal como aparecieron en la captura, aunque una sola imagen no determina la causa de la diferencia entre motores ni demuestra el estado actual del firmware.
 
-La Figura adicional muestra la interfaz utilizada para observar el estado del control y la parada de emergencia. La captura se obtuvo sin telemetría reciente; documenta la interfaz y no constituye una prueba de recepción en ese instante.
+La siguiente figura muestra la interfaz utilizada para observar el estado del control y la parada de emergencia. La captura se obtuvo sin telemetría reciente; documenta la interfaz y no constituye una prueba de recepción en ese instante.
 
 \begin{center}\begin{minipage}{\columnwidth}\centering
 \includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image17.png}\par\smallskip
-{\footnotesize\raggedright Figura 6. Vista del panel web sin telemetría activa. Fuente: captura de la plataforma del equipo.\par}
+\refstepcounter{figure}{\footnotesize\raggedright Fig. \thefigure. Vista del panel web sin telemetría activa. Fuente: captura de la plataforma del equipo.\par}
 \end{minipage}\end{center}
 
 \subsection{Evidencias adicionales del montaje y las pruebas}
@@ -337,22 +343,22 @@ Las fotografías y videos facilitados por el equipo documentan diversas configur
 
 \begin{center}\begin{minipage}{\columnwidth}\centering
 \includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image11.jpeg}\par\smallskip
-{\footnotesize\raggedright Fotografía F. Prototipo sin hélices junto a la laptop, con el modelo tridimensional visible en la interfaz. La imagen documenta el montaje del visor y la plataforma, pero una imagen fija no demuestra seguimiento dinámico.\par}
+\refstepcounter{figure}{\footnotesize\raggedright Fig. \thefigure. Prototipo sin hélices junto a la laptop, con el modelo tridimensional visible en la interfaz. La imagen documenta el montaje del visor y la plataforma, pero una imagen fija no demuestra seguimiento dinámico.\par}
 \end{minipage}\end{center}
 
 \begin{center}\begin{minipage}{\columnwidth}\centering
 \includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image12.jpeg}\par\smallskip
-{\footnotesize\raggedright Fotografía G. Prototipo montado sobre una estructura de ensayo con varillas. La imagen documenta el soporte; sus grados de libertad, rozamiento y calibración no fueron medidos.\par}
+\refstepcounter{figure}{\footnotesize\raggedright Fig. \thefigure. Prototipo montado sobre una estructura de ensayo con varillas. La imagen documenta el soporte; sus grados de libertad, rozamiento y calibración no fueron medidos.\par}
 \end{minipage}\end{center}
 
 \begin{center}\begin{minipage}{\columnwidth}\centering
 \includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image13.jpeg}\par\smallskip
-{\footnotesize\raggedright Fotografía H. Inspección de la placa de conexiones con una punta de prueba. Esta imagen no muestra una lectura de instrumento y no acredita por sí sola continuidad o tensión.\par}
+\refstepcounter{figure}{\footnotesize\raggedright Fig. \thefigure. Inspección de la placa de conexiones con una punta de prueba. Esta imagen no muestra una lectura de instrumento y no acredita por sí sola continuidad o tensión.\par}
 \end{minipage}\end{center}
 
 \begin{center}\begin{minipage}{\columnwidth}\centering
 \includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image14.jpeg}\par\smallskip
-{\footnotesize\raggedright Fotografía I. Balanza con una lectura visible de 1,040 kg durante una medición del conjunto. La configuración exacta, tara y estabilidad deben confirmarse.\par}
+\refstepcounter{figure}{\footnotesize\raggedright Fig. \thefigure. Balanza con una lectura visible de 1,040 kg durante una medición del conjunto. La configuración exacta, tara y estabilidad deben confirmarse.\par}
 \end{minipage}\end{center}
 
 La lectura visible de 1,040 kg es cercana a la masa de 1,039 kg previamente comunicada. La escala mostrada indica divisiones de 5 g en el intervalo de 0 a 10 kg; por ello no corresponde interpretar la diferencia de 1 g como una variación física concluyente. Los cálculos de este informe conservan 1,039 kg para mantener coherencia con la simulación existente. En otras fotos se observan lecturas aproximadas de 0,675 a 0,700 kg con una configuración distinta; no se usan como masa total ni como empuje porque no se documentaron la tara, los componentes incluidos o el procedimiento.
@@ -362,7 +368,7 @@ En los videos denominados 1.17.00 PM, 1.17.06 PM, 1.17.13 PM y 1.17.51 PM se obs
 
 Los videos denominados 1.18.01 PM muestran la manipulación del prototipo junto al modelo web; otros archivos muestran el dron sobre una mesa y una prueba con mando. Estas secuencias complementan las fotografías del montaje. La observación previa del equipo fue que el modelo respondía a inclinaciones manuales; para medir exactitud y latencia faltan una referencia angular independiente y registros temporales.
 
-Los videos originales acompañan la evidencia digital suministrada por el equipo y no están incrustados en este PDF. No se verificó su disponibilidad en el repositorio ni se atribuyen horas de grabación a partir del nombre de archivo.
+Los videos originales están pendientes de selección por el equipo antes de incorporarse al repositorio; el anexo B conserva el enlace de Drive. Sus nombres no prueban por sí solos la hora de grabación.
 
 \section{Diseño e implementación del LQR discreto}\label{sec:diseno}
 Se emplean los tres canales deducidos en la sección~\ref{sec:reduccion}. La altura se regula con una aceleración vertical ideal y el alabeo y el cabeceo con dos momentos independientes. Para cada canal se discretiza la planta, se fijan los pesos del costo \eqref{eq:costo} y se calcula la ganancia mediante la ecuación de Riccati. La tabla resume los parámetros del código de simulación~\cite{repo}.
@@ -376,7 +382,7 @@ Para calcular la ganancia angular se supuso $I_x=I_y=0.0221\,\mathrm{kg\,m^2}$. 
 
 \begin{center}\begin{minipage}{\columnwidth}\centering
 \includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image2.png}\par\smallskip
-{\footnotesize\raggedright Figura 2. Estructura simplificada del lazo simulado. Las perturbaciones se aplican como momentos ideales según \eqref{eq:pert_sim}.\par}
+\refstepcounter{figure}{\footnotesize\raggedright Fig. \thefigure. Estructura simplificada del lazo simulado. Las perturbaciones se aplican como momentos ideales según \eqref{eq:pert_sim}.\par}
 \end{minipage}\end{center}
 
 \subsection{Punto de operación y modelo vertical}
@@ -457,7 +463,7 @@ Se evaluó una referencia de 1 m durante 22 s, aplicando un torque de viento sup
 
 \begin{center}\begin{minipage}{\columnwidth}\centering
 \includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image3.png}\par\smallskip
-{\footnotesize\raggedright Figura 3. Respuesta teórica de altura y actitud ante perturbaciones supuestas. Datos: respuesta\_\allowbreak{}lqr.csv.\par}
+\refstepcounter{figure}{\footnotesize\raggedright Fig. \thefigure. Respuesta teórica de altura y actitud ante perturbaciones supuestas. Datos: respuesta\_\allowbreak{}lqr.csv.\par}
 \end{minipage}\end{center}
 
 \subsection{Gráfica superior: seguimiento de altura}
@@ -478,7 +484,7 @@ Se realizó además un ensayo HIL por USB: Simulink simuló una planta de 12 est
 
 \begin{center}\begin{minipage}{\columnwidth}\centering
 \includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image4.png}\par\smallskip
-{\footnotesize\raggedright Figura 4. Ensayo HIL previo: ángulos simulados y órdenes PWM calculadas por el ESP32. Fuente: registro resultado\_\allowbreak{}hil.mat.\par}
+\refstepcounter{figure}{\footnotesize\raggedright Fig. \thefigure. Ensayo HIL previo: ángulos simulados y órdenes PWM calculadas por el ESP32. Fuente: registro resultado\_\allowbreak{}hil.mat.\par}
 \end{minipage}\end{center}
 
 En la gráfica superior se muestran roll, pitch y yaw simulados; la línea vertical señala el inicio de la perturbación. La inferior representa las cuatro órdenes PWM calculadas alrededor de una referencia arbitraria de 1400 \ensuremath{\mu}s; no son señales medidas en ESC. Para 601 muestras y 12 s simulados, el registro informa pico de roll de 0,674\ensuremath{^\circ}, RMS de 0,490\ensuremath{^\circ} desde 5 s y valor final de 0,321\ensuremath{^\circ}. La perturbación se mantiene activa y el valor final no es cero; no corresponde presentar esta curva como rechazo completo.
@@ -494,7 +500,7 @@ Altura & No se confirmó un sensor de altura. & Altura conocida exactamente y co
 Manguera & Perturbación real no caracterizada. & Torque constante hipotético, no validado con ensayo. \\ \hline
 ESP32 & Prueba HIL anterior con el control de actitud de~\cite{artheris}, comunicada por USB. & El LQR presentado corre en la PC; no se ha validado en HIL ni en vuelo. \\ \hline
 \end{tabularx}\end{center}
-La simulación permite repetir escenarios, pero las mediciones físicas son necesarias para identificar la dinámica y verificar predicciones. En particular faltan la curva empuje--PWM, inercias, respuesta de los ESC, medición de altura y caracterización de la manguera. La geometría de la figura 1 se usa en la visualización, no en una mezcla por motor del modelo LQR actual.
+La simulación permite repetir escenarios, pero las mediciones físicas son necesarias para identificar la dinámica y verificar predicciones. En particular faltan la curva empuje--PWM, inercias, respuesta de los ESC, medición de altura y caracterización de la manguera. La geometría de la figura~\ref{fig:geometria} se usa en la visualización, no en una mezcla por motor del modelo LQR actual.
 
 \subsection{Qué aporta cada etapa a la siguiente}
 El prototipo proporciona masa, geometría, canales reales y comportamiento observado de sensores y motores. Estos datos permiten sustituir gradualmente parámetros supuestos y diseñar pruebas de identificación. La simulación ofrece referencias y escenarios repetibles; para contrastarla con el prototipo se requiere registrar las mismas entradas y salidas con una escala temporal común, incluidos ángulos, velocidades, órdenes PWM y condiciones de alimentación.
@@ -502,7 +508,7 @@ El prototipo proporciona masa, geometría, canales reales y comportamiento obser
 Antes de usar el modelo para predecir el comportamiento físico se deben medir o identificar empuje frente a PWM de cada conjunto motor--hélice--ESC, inercias o su incertidumbre, retardo y saturación de actuadores. También hacen falta medición de altura, validación de signos y mezcla, y una prueba documentada de pérdida de señal. La fuerza de la manguera se debe medir o acotar cuando esté disponible; los valores usados aquí son escenarios, no identificación experimental.
 
 \section{Conclusiones y trabajo pendiente}
-Se dispone de una plataforma física instrumentada y de una simulación LQR discreta reproducible. En el escenario ideal, el modelo responde a los dos torques elegidos y muestra recuperación al retirarlos. Las hipótesis impiden trasladar esa respuesta al dron real como una garantía. Debe identificarse la planta, implementar estimación de estados y altura, integrar el LQR con actuadores y verificarlo progresivamente en simulación y banco. El vuelo estabilizado y el MRAC permanecen pendientes.
+En el escenario ideal el LQR simulado recupera la actitud al retirar los torques elegidos. La plataforma física permitió ensayar recepción, estimación de actitud y accionamiento; persisten oscilaciones y falta validar el LQR en el vehículo.
 
 \subsection{Balance final del proyecto}
 El resultado de la etapa es una plataforma física integrada y observada en ensayos, un visor de telemetría, un experimento HIL previo y un modelo LQR discreto ejecutado en simulación. El análisis numérico muestra estabilidad local del modelo supuesto y respuesta ante perturbaciones elegidas. Las evidencias físicas muestran problemas de oscilación y desplazamiento; no permiten afirmar que se haya logrado vuelo estabilizado ni validación experimental del rechazo de la manguera.
@@ -546,6 +552,6 @@ La carpeta de evidencia audiovisual del proyecto est\'a disponible en el siguien
 \begin{center}
 \href{https://drive.google.com/drive/folders/157g77902uVs1hwUPPcITKlLdYqJjGob5?usp=sharing}{Videos de evidencia del proyecto UAV en Google Drive}
 \end{center}
-El acceso a los archivos depende de los permisos configurados en Google Drive.
+Los videos están pendientes de selección para el repositorio. El acceso a Drive depende de sus permisos.
 
 \end{document}

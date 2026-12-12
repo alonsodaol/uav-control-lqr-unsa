@@ -590,6 +590,13 @@ El repositorio también contiene una implementación LQR de actitud para el ESP3
 
 La configuración publicada selecciona el LQR físico, pero bloquea su actuación porque las pendientes de empuje frente a PWM y el coeficiente de reacción en yaw siguen pendientes. Las evidencias de los intentos de elevación no identifican de forma concluyente el firmware y la configuración activos; por tanto, no permiten afirmar que el LQR gobernó los motores en esas pruebas. La versión actual requiere caracterización y verificación en banco antes de relacionar las órdenes con fuerzas reales.
 
+Para relacionar el diseño con las mediciones se aplicó la ley LQR fuera de línea a los registros de la IMU. En la muestra de mayor error de pitch del registro con hélices se midieron $16.43^\circ$ respecto de una referencia de $0^\circ$, con velocidad angular de $0.138\,\mathrm{rad/s}$. Las ganancias nominales del firmware, $k_\theta=1.0261$ y $k_q=0.3881$, producen
+\begin{equation}
+\tau_\theta=-1.0261(16.43\pi/180)-0.3881(0.138)
+\simeq-0.348\,\mathrm{N\,m}.
+\end{equation}
+El signo se opone al error según la convención del modelo. En ese instante los PWM registrados fueron 1051, 1051, 1000 y 1105 $\mu$s, correspondientes al ensayo registrado. El cálculo reproducible se encuentra en el \href{https://github.com/alonsodaol/uav-control-lqr-unsa/blob/78595f8/Visual_Studio_Code/analisis_lqr_registros.py}{script de análisis LQR} del repositorio. La prueba con hélices fue descrita por el equipo como una prueba sostenida con las manos: este cálculo hipotético no reconstruye un vuelo libre ni demuestra que dicho torque se aplicara a los motores.
+
 Los registros guardan las órdenes enviadas a los ESC, junto con canales y variables inerciales. Una orden PWM no mide empuje ni velocidad de giro. Por tanto, las variaciones registradas sirven para describir el comportamiento observado durante los ensayos, pero no permiten afirmar por sí solas que un motor produjo una fuerza determinada o que el LQR de simulación corrigió una perturbación física.
 
 La plataforma se ensayó con distintas variantes de firmware. La trazabilidad de cada registro depende de identificar qué versión estaba cargada durante la captura. Para futuras pruebas, el repositorio debe asociar cada archivo de telemetría con la revisión exacta del firmware, la configuración del vehículo y el estado de las hélices.

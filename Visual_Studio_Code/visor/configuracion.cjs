@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const referencias = require('../matematica/parametros_diego.json');
+const referencias = require('../matematica/parametros_referencia.json');
 const archivo = path.join(__dirname, 'parametros.json');
 const cabeceras = path.join(__dirname, '../firmware/components/lqr/include');
 const inicial = {
@@ -14,7 +14,7 @@ const inicial = {
 
 function validar(p) {
   if (!p || typeof p !== 'object' || Array.isArray(p)) throw Error('Configuración inválida');
-  // Migración de configuraciones guardadas antes de incorporar Diego PWM.
+  // Migración de configuraciones guardadas antes de incorporar el controlador de referencia.
   if (!('controlador' in p)) p = { ...p, controlador: 'fisico' };
   if (!['fisico', 'diego'].includes(p.controlador)) throw Error('Controlador desconocido');
   for (const key of Object.keys(inicial)) if (!(key in p)) throw Error('Falta ' + key);

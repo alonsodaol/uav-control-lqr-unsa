@@ -35,7 +35,7 @@ void app_main(void)
     imu_cal_iniciar();
     actualizacion_init();
     printf("UAV S3 revision 2026-12-10 | control=%s | actuar=%d | PWM=%d..%d | IMU SDA8 SCL9\n",
-           CONTROL_ACTITUD_REFERENCIA ? "Diego PWM" : "LQR fisico", LQR_ACTUAR, LQR_PWM_MIN, LQR_PWM_MAX);
+           CONTROL_ACTITUD_REFERENCIA ? "Control de referencia PWM" : "LQR fisico", LQR_ACTUAR, LQR_PWM_MIN, LQR_PWM_MAX);
     bool mando_habilitado = false, mando_listo = false;
     bool armado = false, listo_para_armar = false, ch5_previo = true;
     uint32_t ultimo_desarmado = 0;
@@ -212,7 +212,7 @@ void app_main(void)
             if (sombra_ok) snprintf(sombra, sizeof sombra, "[%.3f,%.3f,%.3f]",
                 salida_sombra.roll_us, salida_sombra.pitch_us, salida_sombra.yaw_us);
             const char *modo = actualizacion_bloqueada() ? "Actualizacion OTA bloqueada" : emergencia ? "Parada de emergencia" : !red_segura ? (telemetria_red_enclavada() ? "Red perdida; reinicio requerido" : "Esperando laptop") : !LQR_ACTUAR ? (armado ? "Banco manual sin estabilizacion" : "Banco manual desarmado") :
-                !hardware ? "Faltan parametros" : armado ? (CONTROL_ACTITUD_REFERENCIA ? "Diego PWM activo experimental" : "LQR fisico activo") : "Desarmado";
+                !hardware ? "Faltan parametros" : armado ? (CONTROL_ACTITUD_REFERENCIA ? "Control de referencia PWM activo experimental" : "LQR fisico activo") : "Desarmado";
             int media = (pwm[0] + pwm[1] + pwm[2] + pwm[3]) / 4;
             int n = snprintf(json, sizeof json,
                 "{\"tipo\":\"uav_lqr\",\"ch\":[%d,%d,%d,%d,%d,%d],"

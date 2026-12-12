@@ -38,6 +38,12 @@ Cada motor brushless mueve una hélice que interactúa con el aire. En una aprox
 con coeficientes $k_f,k_m$ que dependen de hélice y condiciones. La suma de fuerzas forma el empuje colectivo; las diferencias entre rotores opuestos producen momentos de alabeo y cabeceo. Los pares de hélices giran en sentidos opuestos y el desequilibrio de sus momentos de reacción produce guiñada. Las relaciones anteriores no identifican una curva PWM--empuje: esta debe medirse para cada conjunto motor--hélice--ESC.
 
 En estacionario ideal, si la aeronave está nivelada y no hay carga vertical adicional, la componente vertical del empuje equilibra el peso. Al inclinarse, una componente del empuje acelera horizontalmente el centro de masa; por tanto, la inclinación también modifica la componente disponible para sostener la altura. El sentido de cada corrección depende de la numeración de rotores y de la convención de ejes, que deben verificarse en el montaje.
+
+\subsection{Método de modelamiento empleado}
+El proyecto plantea el movimiento mediante el balance de fuerzas de Newton y el balance de momento angular para un cuerpo rígido. Esta formulación suele denominarse \emph{Newton--Euler}: se aplica $\sum\boldsymbol F=m\boldsymbol a$ al movimiento del centro de masa y $\sum\boldsymbol\tau=(d\boldsymbol H/dt)_I$ a la rotación~\cite{rinaldi,zhang}. La segunda relación es necesaria para describir el giro de un cuerpo rígido; no se ha formulado aquí un lagrangiano ni se han usado las ecuaciones de Euler--Lagrange. Los \emph{ángulos de Euler} que aparecen más adelante son coordenadas para representar la orientación, no una indicación de que se haya aplicado el método de Lagrange.
+
+A partir de esos balances se presenta primero un modelo no lineal de referencia. Después se linealiza alrededor del equilibrio y se adoptan tres subsistemas simplificados de altura, roll y pitch para el LQR. El modelo general no debe confundirse con una planta completa implementada o validada en el simulador.
+
 \subsection{Modelamiento matemático del cuadricóptero}\label{sec:modelo}
 El balance se plantea para el cuadricóptero y sus componentes solidarios, tratados como un cuerpo rígido de masa $m$ constante durante el ensayo. El origen del marco $B$ está en el centro de masa. Sus ejes apuntan hacia el frente, la izquierda y arriba. El marco local $I$, fijo a tierra y considerado inercial, tiene $z$ positivo hacia arriba. En $I$ se expresa la posición $\boldsymbol r=(x,y,z)^\mathsf T$. La actitud $\boldsymbol\eta=(\phi,\theta,\psi)^\mathsf T$ contiene alabeo, cabeceo y guiñada. Se adopta la rotación cuerpo--tierra $\mathcal R=R_z(\psi)R_y(\theta)R_x(\phi)$, de modo que un cabeceo positivo inclina el empuje hacia $+x$ cuando $\phi=\psi=0$. Las ecuaciones siguen la formulación de cuerpo rígido de~\cite{rinaldi,zhang} con esta convención de signos.
 
@@ -63,7 +69,14 @@ m\ddot z &= T c_\theta c_\phi-mg-C_{dz}\dot z+F_{d,z}.\label{eq:trans_z}
 \end{align}
 Con el vehículo nivelado, el empuje es vertical. Al inclinarlo aparece una componente horizontal y disminuye la fracción vertical. El peso aparece únicamente en \eqref{eq:trans_z} porque se eligieron ejes terrestres.
 
-\textit{Momentos alrededor del centro de masa.} Se aproxima el tensor de inercia por $J_B=\operatorname{diag}(I_x,I_y,I_z)$, suponiendo que los ejes elegidos son aproximadamente principales; los productos de inercia no se midieron. Aquí $\boldsymbol\omega=(\omega_x,\omega_y,\omega_z)^\mathsf T$ es la velocidad angular medida en $B$. Las entradas de control $\boldsymbol\tau$ y los momentos externos $\boldsymbol\tau_d$ se expresan en ese mismo marco. El balance de momento angular es
+\textit{Momentos alrededor del centro de masa.} Se aproxima el tensor de inercia por $J_B=\operatorname{diag}(I_x,I_y,I_z)$, suponiendo que los ejes elegidos son aproximadamente principales; los productos de inercia no se midieron. Aquí $\boldsymbol\omega=(\omega_x,\omega_y,\omega_z)^\mathsf T$ es la velocidad angular medida en $B$. Las entradas de control $\boldsymbol\tau$ y los momentos externos $\boldsymbol\tau_d$ se expresan en ese mismo marco. Sea $\boldsymbol H_B=J_B\boldsymbol\omega$ el momento angular respecto al centro de masa. Como $B$ gira respecto de $I$, la derivada de un vector en el marco inercial contiene tanto su variación en $B$ como el término de transporte:
+\begin{equation}
+\left(\frac{d\boldsymbol H}{dt}\right)_I^B=
+\left(\frac{d\boldsymbol H}{dt}\right)_B+
+\boldsymbol\omega\times\boldsymbol H_B.
+\label{eq:transporte_momento}
+\end{equation}
+Con $J_B$ constante en el cuerpo, $\left(d\boldsymbol H/dt\right)_B=J_B\dot{\boldsymbol\omega}$. Al igualar la derivada inercial a la suma de momentos y despejar, el balance queda
 \begin{equation}
 J_B\dot{\boldsymbol\omega}
 =\boldsymbol\tau+\boldsymbol\tau_d

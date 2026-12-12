@@ -6,15 +6,42 @@
 \newcommand{\codigouav}[3]{\href{https://github.com/alonsodaol/uav-control-lqr-unsa/blob/3b4605ac1b13193b4b8ab21f9c542aca83a28202/MATLAB_Simulink/#1\##2}{\texttt{\detokenize{#1}} (lín.~#3)}}
 \begin{document}
 \raggedbottom
-\begin{titlepage}\centering\vspace*{0.8cm}
-{\Large UNIVERSIDAD NACIONAL DE SAN AGUSTÍN DE AREQUIPA\par}\vspace{0.7cm}
-\includegraphics[width=0.20\textwidth,height=2.8cm,keepaspectratio]{imagenes/image15.png}\par\vspace{0.4cm}
-{\large FACULTAD DE INGENIERÍA DE PRODUCCIÓN Y SERVICIOS\\ ESCUELA PROFESIONAL DE INGENIERÍA ELECTRÓNICA\\ SISTEMAS DE CONTROL AVANZADO\par}\vspace{0.8cm}
-{\LARGE\bfseries DISEÑO Y SIMULACIÓN DE CONTROL LQR PARA UN CUADRICÓPTERO ANTE PERTURBACIONES\par}\vspace{0.5cm}
-{\large\bfseries INFORME FINAL DEL PROYECTO\par}\vspace{0.2cm}{\large Plataforma física, ensayos y simulación\par}\vspace{0.5cm}
-Docente: Ing. Juan Carlos Cutipa Luque\\ Semestre: 2026-B\par\vspace{0.5cm}
-Cáceres Choquepuma, Jonathan Andrés --- 20212008\\ Cueva Ticona, Dariem Víctor --- 20231425\\ Quispe Iquiapaza, Alonso Daol Octavio --- 20231994\par\vspace{0.5cm}
-Arequipa, 11 de diciembre de 2026
+\begin{titlepage}
+\centering
+\vspace*{0.55cm}
+{\Large\bfseries Universidad Nacional de San Agustín de Arequipa\par}
+\vspace{0.35cm}
+{\large Facultad de Ingeniería de Producción y Servicios\par}
+{\large Escuela Profesional de Ingeniería Electrónica\par}
+\vspace{0.7cm}
+\includegraphics[height=3.2cm]{imagenes/image15.png}\par
+\vfill
+{\large Sistemas de Control Avanzado\par}
+\vspace{0.3cm}
+{\small\scshape Informe final del proyecto\par}
+\vspace{0.35cm}
+{\color[HTML]{782B35}\rule{0.72\textwidth}{1.2pt}\par}
+\vspace{0.45cm}
+{\fontsize{23}{28}\selectfont\bfseries Diseño y simulación de control LQR\\para un cuadricóptero ante perturbaciones\par}
+\vspace{0.4cm}
+{\large Plataforma física, ensayos de banco y simulación en MATLAB/Simulink\par}
+\vspace{0.4cm}
+{\color[HTML]{782B35}\rule{0.72\textwidth}{0.5pt}\par}
+\vfill
+{\large\bfseries Grupo 12\par}
+\vspace{0.3cm}
+{\large\begin{tabular}{@{}lr@{}}
+Cáceres Choquepuma, Jonathan Andrés & 20212008\\
+Cueva Ticona, Dariem Víctor & 20231425\\
+Quispe Iquiapaza, Alonso Daol Octavio & 20231994
+\end{tabular}\par}
+\vspace{0.7cm}
+{\large Docente: Ing. Juan Carlos Cutipa Luque\par}
+\vspace{0.15cm}
+{Semestre 2026-B\par}
+\vfill
+{Arequipa, 11 de diciembre de 2026\par}
+\vspace*{0.5cm}
 \end{titlepage}
 \section*{Resumen}
 Se construyó una plataforma de cuadricóptero con ESP32-S3, receptor FlySky y sensor MPU6050. Se midieron la masa con batería y la posición aproximada de los motores respecto del equilibrio. Paralelamente, se desarrolló en MATLAB/Simulink un modelo simplificado de altura, roll y pitch con realimentación LQR discreta. Se aplicaron perturbaciones hipotéticas de viento y manguera y se obtuvieron curvas de respuesta. Las pruebas físicas comunicadas incluyen recepción de canales, lectura de orientación y accionamiento de motores; no se dispone de evidencia de vuelo estabilizado con el LQR presentado. El modelo usa entradas ideales e inercias estimadas, por lo que sus resultados son preliminares. Se utilizó asistencia de IA en la preparación de la simulación, el análisis y la redacción del informe.
@@ -580,6 +607,18 @@ El ensayo HIL anterior empleó doce estados de posición, ángulos de Euler, vel
 Con coordenadas medidas $(x_i,y_i)$ y una pendiente hipotética $s_f$ de empuje por unidad de PWM, la columna $i$ de la matriz de momentos fue $\boldsymbol G_i=s_f(y_i,-x_i,\kappa\sigma_i)^\mathsf T$. Su forma se obtiene de \eqref{eq:mezcla_fisica}. El parámetro $\kappa$ representa la relación par/empuje y $\sigma_i$ el signo supuesto de reacción. La matriz de inercia y los coeficientes de actuador no se midieron. El intercambio USB tuvo retrasos y no demostró tiempo real determinista.
 
 \section{Resultados de simulación}
+La figura~\ref{fig:capturas_simulink} reúne dos capturas de la sesión del equipo. En el editor, la función de Simulink calcula la dinámica y el control en cada paso. El visor de MATLAB dibuja los cuatro rotores según la geometría medida y actualiza la altura y la actitud con esos estados. La captura muestra la referencia de 1 m con las perturbaciones desactivadas. Las curvas del ensayo con viento y manguera se analizan a continuación.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.55\textwidth,height=0.22\textheight,keepaspectratio]{imagenes/editor_abierto.png}\par
+{\footnotesize (a) Editor de Simulink. El bloque de dinámica y control envía su vector de salida al bloque de señales.\par}
+\medskip
+\includegraphics[width=0.91\textwidth,height=0.35\textheight,keepaspectratio]{imagenes/visor_abierto.png}\par
+{\footnotesize (b) Visor del proyecto en MATLAB al final de la corrida de 120 s, con viento y manguera desactivados.\par}
+\caption{Modelo interactivo de Simulink y vista 3D del UAV. A la izquierda del visor se representa la geometría con posición horizontal fija. A la derecha, la altura converge a la referencia de 1 m y las trazas de alabeo y cabeceo permanecen superpuestas en cero para esta condición inicial.}\label{fig:capturas_simulink}
+\end{figure*}
+
 Se evaluó una referencia de 1 m durante 22 s, aplicando un torque de viento supuesto de 0,015 N\ensuremath{\cdot}m entre 5 y 9 s y un torque de manguera supuesto de 0,025 N\ensuremath{\cdot}m entre 13 y 17 s. Para el modelo y escenario incluidos, la altura máxima fue 1,004 m; el máximo de |roll| fue 2,32\ensuremath{^\circ} durante el viento y 3,87\ensuremath{^\circ} durante la manguera. Son salidas numéricas del modelo, no resultados experimentales. Tras retirar cada torque, la respuesta angular tiende a cero en el escenario simulado.
 
 \begin{center}\begin{minipage}{\columnwidth}\centering

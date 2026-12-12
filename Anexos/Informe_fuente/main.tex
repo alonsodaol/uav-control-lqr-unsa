@@ -44,7 +44,7 @@ El proyecto plantea el movimiento mediante el balance de fuerzas de Newton y el 
 
 A partir de esos balances se presenta primero un modelo no lineal de referencia. Después se linealiza alrededor del equilibrio y se adoptan tres subsistemas simplificados de altura, roll y pitch para el LQR. El modelo general no debe confundirse con una planta completa implementada o validada en el simulador.
 
-\subsection{Modelamiento matemático del cuadricóptero}\label{sec:modelo}
+\subsection{Modelamiento por Newton--Euler}\label{sec:modelo}
 El balance se plantea para el cuadricóptero y sus componentes solidarios, tratados como un cuerpo rígido de masa $m$ constante durante el ensayo. El origen del marco $B$ está en el centro de masa. Sus ejes apuntan hacia el frente, la izquierda y arriba. El marco local $I$, fijo a tierra y considerado inercial, tiene $z$ positivo hacia arriba. En $I$ se expresa la posición $\boldsymbol r=(x,y,z)^\mathsf T$. La actitud $\boldsymbol\eta=(\phi,\theta,\psi)^\mathsf T$ contiene alabeo, cabeceo y guiñada. Se adopta la rotación cuerpo--tierra $\mathcal R=R_z(\psi)R_y(\theta)R_x(\phi)$, de modo que un cabeceo positivo inclina el empuje hacia $+x$ cuando $\phi=\psi=0$. Las ecuaciones siguen la formulación de cuerpo rígido de~\cite{rinaldi,zhang} con esta convención de signos.
 
 \textit{Fuerzas sobre el centro de masa.} Los cuatro rotores empujan en la dirección $+z_B$. Para el movimiento del centro de masa interesa su resultante $T=U_1$; para la rotación importa también dónde se aplica cada fuerza. Si $\boldsymbol r_i^B$ une el centro de masa con el rotor $i$ y $\sigma_i=\pm1$ indica el signo de su par de reacción sobre el cuerpo, se tiene
@@ -100,22 +100,26 @@ Un momento de cabeceo aumenta o disminuye la velocidad angular alrededor de $y_B
 \boldsymbol\omega,\qquad c_\theta\ne0 .
 \label{eq:cinematica}
 \end{equation}
-Para escribir el mismo modelo con las aceleraciones de alabeo, cabeceo y guiñada, se toma $E=W^{-1}$. Entonces $\boldsymbol\omega=E\dot{\boldsymbol\eta}$ y la regla del producto da $\dot{\boldsymbol\omega}=E\ddot{\boldsymbol\eta}+\dot E\dot{\boldsymbol\eta}$. Se agrupan los términos conocidos a partir del estado y los momentos en
-\begin{equation}
-\boldsymbol a=
-J_B^{-1}\!\left[\boldsymbol\tau+\boldsymbol\tau_d
--\boldsymbol\omega\times(J_B\boldsymbol\omega)\right]
--\dot E\dot{\boldsymbol\eta}.
-\label{eq:acel_euler}
-\end{equation}
-Así $\ddot{\boldsymbol\eta}=W\boldsymbol a$. Al multiplicar por filas, las ecuaciones angulares del proyecto toman la forma
-\begin{align}
-\ddot\phi &=a_1+s_\phi\tan\theta\,a_2+c_\phi\tan\theta\,a_3,\label{eq:euler_phi}\\
-\ddot\theta &=c_\phi a_2-s_\phi a_3,\label{eq:euler_theta}\\
-\ddot\psi &=(s_\phi a_2+c_\phi a_3)/c_\theta .\label{eq:euler_psi}
-\end{align}
-En esta notación $a_1,a_2,a_3$ incluyen el término cinemático $-\dot E\dot{\boldsymbol\eta}$. Las tres ecuaciones anteriores, junto con \eqref{eq:trans_x}--\eqref{eq:trans_z}, constituyen el modelo no lineal de seis grados de libertad en coordenadas de posición y ángulos.
 
+\subsubsection{Modelo Newton--Euler en variables de estado}
+Para reunir los balances, se define $\boldsymbol v=\dot{\boldsymbol r}$ en el marco inercial y se utilizan como estados la posición, velocidad, ángulos y velocidades angulares del cuerpo:
+\begin{equation}
+\boldsymbol X=\begin{bmatrix}
+\boldsymbol r^\mathsf T&\boldsymbol v^\mathsf T&
+\boldsymbol\eta^\mathsf T&\boldsymbol\omega^\mathsf T
+\end{bmatrix}^\mathsf T .
+\label{eq:estado_newton}
+\end{equation}
+Su dinámica se obtiene directamente de los balances anteriores y de la relación cinemática:
+\begin{align}
+\dot{\boldsymbol r}&=\boldsymbol v,\label{eq:ne_r}\\
+\dot{\boldsymbol v}&=\frac{T}{m}\mathcal R\boldsymbol e_3-g\boldsymbol e_3
+-\frac{D_v}{m}\boldsymbol v+\frac{\boldsymbol F_d^I}{m},\label{eq:ne_v}\\
+\dot{\boldsymbol\eta}&=W(\phi,\theta)\boldsymbol\omega,\label{eq:ne_eta}\\
+\dot{\boldsymbol\omega}&=J_B^{-1}\!\left[\boldsymbol\tau+\boldsymbol\tau_d
+-\boldsymbol\omega\times(J_B\boldsymbol\omega)\right].\label{eq:ne_omega}
+\end{align}
+Las ecuaciones \eqref{eq:ne_r}--\eqref{eq:ne_omega} describen un cuerpo rígido ideal con seis grados de libertad y doce estados; no requieren una función de energía de Lagrange. Las tres primeras componentes de $\boldsymbol\omega$ son velocidades angulares del cuerpo y, en general, no coinciden con las derivadas de los ángulos. La relación exacta es \eqref{eq:cinematica}; esta representación tiene una singularidad cuando $\cos\theta=0$ y no pretende describir maniobras de 90 grados de cabeceo.
 
 \subsection{Variables y alcance del modelo}
 La formulación de cuerpo rígido describe el movimiento mediante fuerzas y momentos; el modelo empleado por el LQR es una reducción local. La Tabla~\ref{tab:variables} distingue variables físicas y supuestos.
@@ -189,7 +193,7 @@ A&=\left.\frac{\partial f}{\partial\boldsymbol X}\right|_0,\quad
 B=\left.\frac{\partial f}{\partial\boldsymbol U}\right|_0,\quad
 G=\left.\frac{\partial f}{\partial\boldsymbol d}\right|_0 .\notag
 \end{align}
-Se elige un estacionario nominal nivelado, sin carga externa, con velocidad lineal y angular nulas. Por \eqref{eq:trans_z} y \eqref{eq:euler}, $T_0=mg$ y $\boldsymbol\tau_0=\boldsymbol 0$. Para obtener el modelo local se escribe $T=T_0+\delta T$ y se conservan los términos de primer orden. Cerca de $\phi=\theta=0$, $c_\phi c_\theta\simeq1$; los productos de velocidades en \eqref{eq:rot_x}--\eqref{eq:rot_z} son de segundo orden y $W(0,0)$ es la identidad. El simulador omite el arrastre vertical y la fuerza vertical externa, y conserva perturbaciones en alabeo y cabeceo. Para sus tres canales resulta
+Se elige un estacionario nominal nivelado, sin carga externa, con velocidad lineal y angular nulas. Por \eqref{eq:trans_z} y \eqref{eq:euler}, $T_0=mg$ y $\boldsymbol\tau_0=\boldsymbol 0$. Para obtener el modelo local se escribe $T=T_0+\delta T$ y se conservan los términos de primer orden. Cerca de $\phi=\theta=0$, $c_\phi c_\theta\simeq1$; los productos de velocidades en \eqref{eq:rot_x}--\eqref{eq:rot_z} son de segundo orden y $W(0,0)$ es la identidad. Así, a primer orden $\omega_x\simeq\dot\phi$ y $\omega_y\simeq\dot\theta$, y sus derivadas corresponden a las aceleraciones angulares. El simulador omite el arrastre vertical y la fuerza vertical externa, y conserva perturbaciones en alabeo y cabeceo. Para sus tres canales resulta
 \begin{align}
 \ddot z&=\delta T/m=:a_z,\label{eq:lz}\\
 I_x\ddot\phi&=\tau_\phi+d_\phi,\label{eq:lphi}\\

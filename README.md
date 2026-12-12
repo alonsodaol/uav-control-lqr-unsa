@@ -15,3 +15,7 @@ El LQR discreto se evaluó en simulación con supuestos; el firmware físico uti
 - Quispe Iquiapaza, Alonso Daol Octavio — CUI 20231994.
 
 El equipo realizó el montaje y las mediciones comunicadas del prototipo, desarrolló la simulación y adaptó y probó el firmware y el visor con asistencia de IA. La asignación específica de tareas por integrante debe confirmarla el equipo. Las referencias de terceros se identifican en el código y en el informe.
+
+## Procedencia y nombres del código
+
+Los componentes `control_actitud` y `control_sombra` son nombres descriptivos de módulos experimentales. El primero conserva la atribución a la revisión de Artheris_Drone utilizada como referencia; el equipo adaptó e integró el código. El identificador histórico `diego_sombra_us` se conserva en la telemetría por compatibilidad con placas ya programadas. Cambiar nombres no convierte código adaptado en una obra creada desde cero.

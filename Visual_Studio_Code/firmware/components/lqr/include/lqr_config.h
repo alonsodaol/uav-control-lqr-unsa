@@ -1,6 +1,6 @@
 #pragma once
 // Generado por configuracion.cjs. Modificar desde el panel web.
-#define LQR_CONTROL_DIEGO 1
+#define CONTROL_ACTITUD_REFERENCIA 1
 #define LQR_ACTUAR 1
 #define LQR_PARAMETROS_MEDIDOS 0
 #define LQR_PERIODO_MS 20

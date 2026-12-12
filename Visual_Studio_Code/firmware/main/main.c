@@ -6,8 +6,8 @@
 #include "telemetria.h"
 #include "lqr.h"
 #include "lqr_config.h"
-#include "diego_sombra.h"
-#include "diego_control.h"
+#include "control_sombra.h"
+#include "control_actitud.h"
 #include "registro_rapido.h"
 #include "esp_timer.h"
 #include "freertos/FreeRTOS.h"
@@ -35,14 +35,14 @@ void app_main(void)
     imu_cal_iniciar();
     actualizacion_init();
     printf("UAV S3 revision 2026-12-10 | control=%s | actuar=%d | PWM=%d..%d | IMU SDA8 SCL9\n",
-           LQR_CONTROL_DIEGO ? "Diego PWM" : "LQR fisico", LQR_ACTUAR, LQR_PWM_MIN, LQR_PWM_MAX);
+           CONTROL_ACTITUD_REFERENCIA ? "Diego PWM" : "LQR fisico", LQR_ACTUAR, LQR_PWM_MIN, LQR_PWM_MAX);
     bool mando_habilitado = false, mando_listo = false;
     bool armado = false, listo_para_armar = false, ch5_previo = true;
     uint32_t ultimo_desarmado = 0;
     bool referencia_yaw_lista = false;
     float referencia[3] = {0}, colectivo = LQR_PWM_MIN;
-    diego_sombra_t estado_sombra = {0};
-    diego_control_t control_diego = {0};
+    control_sombra_t estado_sombra = {0};
+    control_actitud_t control_referencia = {0};
     int64_t previo = esp_timer_get_time(), envio = 0;
     int64_t inicio = previo;
     uint32_t secuencia_registro = 0;
@@ -55,7 +55,7 @@ void app_main(void)
         int ch[6], pwm[4] = {1000, 1000, 1000, 1000};
         float angulos[3] = {0}, estado[6] = {0}, torque[3] = {0};
         float escala = 0;
-        float correccion_diego[3] = {0};
+        float correccion_control[3] = {0};
         flysky_read(ch);
         const char *imu_estado = imu_read(angulos);
         bool pose_disponible = imu_orientacion_disponible();
@@ -85,7 +85,7 @@ void app_main(void)
         bool nivel = fabsf(estado[0]) < LQR_ANGULO_MAX_RAD &&
                      fabsf(estado[1]) < LQR_ANGULO_MAX_RAD;
         bool sensores = receptor && imu_valida && nivel && tiempo_valido && !ota && red_segura;
-        bool hardware = LQR_ACTUAR && (LQR_CONTROL_DIEGO || lqr_actuadores_validos());
+        bool hardware = LQR_ACTUAR && (CONTROL_ACTITUD_REFERENCIA || lqr_actuadores_validos());
 
         // Tras cualquier fallo hace falta bajar CH5 y repetir el armado con gas bajo.
         if (!sensores || !hardware || emergencia) {
@@ -129,10 +129,10 @@ void app_main(void)
             colectivo = fminf(objetivo, colectivo + 100 * fmaxf(0, fminf(dt, 0.04f)));
             if (!LQR_ACTUAR) {
                 for (int i = 0; i < 4; i++) pwm[i] = lroundf(colectivo);
-            } else if (LQR_CONTROL_DIEGO) {
+            } else if (CONTROL_ACTITUD_REFERENCIA) {
                 if (colectivo <= 1010) referencia[2] = estado[2];
-                if (!diego_control_paso(&control_diego, true, dt, estado, referencia,
-                    colectivo, LQR_PWM_MAX, pwm, correccion_diego, &escala)) { error_control = true; armado = false; }
+                if (!control_actitud_paso(&control_referencia, true, dt, estado, referencia,
+                    colectivo, LQR_PWM_MAX, pwm, correccion_control, &escala)) { error_control = true; armado = false; }
             } else if (colectivo > LQR_PWM_MIN + 10 &&
                 !lqr_mezclar(colectivo, torque, pwm, &escala)) {
                 error_control = true;
@@ -167,7 +167,7 @@ void app_main(void)
         }
         if (!armado) {
             for (int i = 0; i < 4; i++) pwm[i] = LQR_PWM_MIN;
-            diego_control_reiniciar(&control_diego);
+            control_actitud_reiniciar(&control_referencia);
             colectivo = LQR_PWM_MIN;
         }
         motores_individuales_us(pwm);
@@ -176,7 +176,7 @@ void app_main(void)
             .armado=armado, .red_segura=red_segura};
         memcpy(muestra.estado, estado, sizeof estado);
         memcpy(muestra.referencia, referencia, sizeof referencia);
-        memcpy(muestra.correccion, correccion_diego, sizeof correccion_diego);
+        memcpy(muestra.correccion, correccion_control, sizeof correccion_control);
         memcpy(muestra.ch, ch, sizeof ch);
         memcpy(muestra.pwm, pwm, sizeof pwm);
         registro_rapido_encolar(&muestra);
@@ -185,12 +185,12 @@ void app_main(void)
 
         // SOLO diagnostico posterior a la escritura de motores y con CH5 bajo.
         // No se usa para generar PWM, armar ni validar el LQR de vuelo.
-        diego_sombra_salida_t salida_sombra = {0};
+        control_sombra_salida_t salida_sombra = {0};
         const float refs_sombra[2] = {mando(ch[0], 1496)*LQR_REFERENCIA_MAX_RAD,
                                        mando(ch[1], 1524)*LQR_REFERENCIA_MAX_RAD};
         bool imu_sombra = pose_disponible && (strcmp(imu_estado, "Midiendo") == 0 ||
             strcmp(imu_estado, "Calibracion aplicada; validacion independiente pendiente") == 0);
-        bool sombra_ok = diego_sombra_paso(&estado_sombra,
+        bool sombra_ok = control_sombra_paso(&estado_sombra,
             imu_sombra && tiempo_valido && receptor && red_segura && !emergencia && !ota &&
             !ch5 && !mando_habilitado && !armado,
             dt, fminf(2000, fmaxf(1000, ch[2])), estado, &estado[3],
@@ -212,7 +212,7 @@ void app_main(void)
             if (sombra_ok) snprintf(sombra, sizeof sombra, "[%.3f,%.3f,%.3f]",
                 salida_sombra.roll_us, salida_sombra.pitch_us, salida_sombra.yaw_us);
             const char *modo = actualizacion_bloqueada() ? "Actualizacion OTA bloqueada" : emergencia ? "Parada de emergencia" : !red_segura ? (telemetria_red_enclavada() ? "Red perdida; reinicio requerido" : "Esperando laptop") : !LQR_ACTUAR ? (armado ? "Banco manual sin estabilizacion" : "Banco manual desarmado") :
-                !hardware ? "Faltan parametros" : armado ? (LQR_CONTROL_DIEGO ? "Diego PWM activo experimental" : "LQR fisico activo") : "Desarmado";
+                !hardware ? "Faltan parametros" : armado ? (CONTROL_ACTITUD_REFERENCIA ? "Diego PWM activo experimental" : "LQR fisico activo") : "Desarmado";
             int media = (pwm[0] + pwm[1] + pwm[2] + pwm[3]) / 4;
             int n = snprintf(json, sizeof json,
                 "{\"tipo\":\"uav_lqr\",\"ch\":[%d,%d,%d,%d,%d,%d],"
@@ -222,8 +222,8 @@ void app_main(void)
                 ch[0], ch[1], ch[2], ch[3], ch[4], ch[5], media,
                 pwm[0], pwm[1], pwm[2], pwm[3], armado ? "true" : "false",
                 imu_estado, pose, torques, sombra, sombra_ok && salida_sombra.saturado ? "true" : "false", bruto, gyrobruto, (long long)ahora, modo, escala,
-                LQR_CONTROL_DIEGO ? "diego_pwm" : "lqr_fisico",
-                correccion_diego[0], correccion_diego[1], correccion_diego[2],
+                CONTROL_ACTITUD_REFERENCIA ? "diego_pwm" : "lqr_fisico",
+                correccion_control[0], correccion_control[1], correccion_control[2],
                 mando_habilitado ? "true" : "false", emergencia ? "true" : "false", receptor ? "true" : "false", telemetria_parada_id(), (unsigned long)ultimo_desarmado);
             if (n > 0 && n < sizeof json) telemetria_send(json);
         }

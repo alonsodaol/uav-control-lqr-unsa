@@ -1,0 +1,1 @@
+Informe revisado editable en main.tex; imágenes en imagenes/. Se compila con XeLaTeX o Tectonic. El PDF actualizado es main.pdf. Las inercias y perturbaciones están identificadas como supuestos; los resultados son de simulación.

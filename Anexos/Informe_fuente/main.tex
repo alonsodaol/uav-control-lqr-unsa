@@ -1,0 +1,544 @@
+\documentclass[10pt,a4paper,conference]{IEEEtran}
+\usepackage[spanish,es-tabla]{babel}\usepackage{amsmath,amssymb}\usepackage{graphicx}\usepackage{tabularx,array,booktabs}\usepackage{float}\usepackage{url}\usepackage{hyperref}\usepackage[T1]{fontenc}\usepackage[utf8]{inputenc}
+\usepackage{tikz}
+\usetikzlibrary{babel}
+\hypersetup{hidelinks}\setlength{\emergencystretch}{3em}
+\begin{document}
+\begin{titlepage}\centering\vspace*{0.8cm}
+{\Large UNIVERSIDAD NACIONAL DE SAN AGUSTÍN DE AREQUIPA\par}\vspace{0.7cm}
+\includegraphics[width=0.20\textwidth,height=2.8cm,keepaspectratio]{imagenes/image15.png}\par\vspace{0.4cm}
+{\large FACULTAD DE INGENIERÍA DE PRODUCCIÓN Y SERVICIOS\\ ESCUELA PROFESIONAL DE INGENIERÍA ELECTRÓNICA\\ SISTEMAS DE CONTROL AVANZADO\par}\vspace{0.8cm}
+{\LARGE\bfseries DISEÑO Y SIMULACIÓN DE CONTROL LQR PARA UN CUADRICÓPTERO ANTE PERTURBACIONES\par}\vspace{0.5cm}
+{\large\bfseries INFORME FINAL DEL PROYECTO\par}\vspace{0.2cm}{\large Plataforma física, ensayos y simulación\par}\vspace{0.5cm}
+Docente: Ing. Juan Carlos Cutipa Luque\\ Semestre: 2026-B\par\vspace{0.5cm}
+Cáceres Choquepuma, Jonathan Andrés --- 20212008\\ Cueva Ticona, Dariem Víctor --- 20231425\\ Quispe Iquiapaza, Alonso Daol Octavio --- 20231994\par\vspace{0.5cm}
+Arequipa, 11 de diciembre de 2026
+\end{titlepage}
+\section*{Resumen}
+Se construyó una plataforma de cuadricóptero con ESP32-S3, receptor FlySky y sensor MPU6050. Se midieron la masa con batería y la posición aproximada de los motores respecto del equilibrio. Paralelamente, se desarrolló en MATLAB/Simulink un modelo simplificado de altura, roll y pitch con realimentación LQR discreta. Se aplicaron perturbaciones hipotéticas de viento y manguera y se obtuvieron curvas de respuesta. Las pruebas físicas comunicadas incluyen recepción de canales, lectura de orientación y accionamiento de motores; no se dispone de evidencia de vuelo estabilizado con el LQR presentado. El modelo usa entradas ideales e inercias estimadas, por lo que sus resultados son preliminares. Se utilizó asistencia de IA en la preparación de la simulación, el análisis y la redacción del informe.
+
+\section{Objetivo y alcance}
+Diseñar y evaluar en simulación un controlador LQR para estudiar la respuesta de altura y actitud de un cuadricóptero ante momentos externos, relacionando el modelo con las medidas y pruebas de la plataforma física. El objetivo global considera en una etapa posterior la mitigación de incendios y el efecto de una manguera; la carga, sus fuerzas y el control MRAC no se validaron en esta etapa.
+
+
+\section{Marco teórico}\label{sec:teoria}
+\subsection{Vehículo aéreo no tripulado y cuadricóptero}
+Un vehículo aéreo no tripulado (UAV) es una aeronave que opera sin un piloto a bordo. El cuadricóptero pertenece a la familia de aeronaves de ala rotatoria: cuatro conjuntos motor--hélice generan las fuerzas necesarias para sostener y maniobrar la plataforma. Su interés para el proyecto radica en la capacidad de despegue vertical y permanencia aproximada en un punto. Mantener una posición frente a una fachada requiere además medirla y garantizar margen de empuje suficiente; dichas capacidades no quedan demostradas solamente por construir el prototipo~\cite{rinaldi,zhang}.
+
+Para el modelo de cuerpo rígido se consideran seis grados de libertad, tres de posición y tres de orientación, accionados por cuatro rotores. En la configuración convencional el sistema es subactuado: no se pueden imponer de manera independiente y simultánea fuerzas arbitrarias en todos los ejes. La traslación horizontal se consigue principalmente inclinando el empuje total, lo que acopla posición y actitud~\cite{rinaldi}.
+\begin{center}
+\includegraphics[width=0.8\columnwidth,height=0.24\textheight,keepaspectratio]{imagenes/drone_diagrama_glosome.jpg}\\
+{\footnotesize Figura de referencia: componentes de otro cuadricóptero; no representa el cableado ni el inventario del prototipo. Glosome, \textit{Drone Diagram}, Wikimedia Commons, CC BY-SA 4.0~\cite{glosome}; sin modificaciones.}
+\end{center}
+La figura muestra un ejemplo genérico; la imagen original identifica motores, ESC, control de vuelo y batería, además de componentes que no se afirman instalados en nuestro prototipo. Las fotografías del equipo y su esquema de conexiones aparecen en la sección de plataforma.
+
+\subsection{Generación de empuje y momentos}
+Cada motor brushless mueve una hélice que interactúa con el aire. En una aproximación estática, la magnitud del empuje del rotor $i$ y su momento aerodinámico de reacción se relacionan con la velocidad angular $\omega_i$ mediante
+\begin{equation}f_i\approx k_f\omega_i^2,\qquad q_i\approx k_m\omega_i^2,\label{eq:rotor_teoria}\end{equation}
+con coeficientes $k_f,k_m$ que dependen de hélice y condiciones. La suma de fuerzas forma el empuje colectivo; las diferencias entre rotores opuestos producen momentos de alabeo y cabeceo. Los pares de hélices giran en sentidos opuestos y el desequilibrio de sus momentos de reacción produce guiñada. Las relaciones anteriores no identifican una curva PWM--empuje: esta debe medirse para cada conjunto motor--hélice--ESC.
+
+En estacionario ideal, si la aeronave está nivelada y no hay carga vertical adicional, la componente vertical del empuje equilibra el peso. Al inclinarse, una componente del empuje acelera horizontalmente el centro de masa; por tanto, la inclinación también modifica la componente disponible para sostener la altura. El sentido de cada corrección depende de la numeración de rotores y de la convención de ejes, que deben verificarse en el montaje.
+\subsection{Modelamiento matemático del cuadricóptero}\label{sec:modelo}
+El balance se plantea para el cuadricóptero y sus componentes solidarios, tratados como un cuerpo rígido de masa $m$ constante durante el ensayo. El origen del marco $B$ está en el centro de masa. Sus ejes apuntan hacia el frente, la izquierda y arriba. El marco local $I$, fijo a tierra y considerado inercial, tiene $z$ positivo hacia arriba. En $I$ se expresa la posición $\boldsymbol r=(x,y,z)^\mathsf T$. La actitud $\boldsymbol\eta=(\phi,\theta,\psi)^\mathsf T$ contiene alabeo, cabeceo y guiñada. Se adopta la rotación cuerpo--tierra $\mathcal R=R_z(\psi)R_y(\theta)R_x(\phi)$, de modo que un cabeceo positivo inclina el empuje hacia $+x$ cuando $\phi=\psi=0$. Las ecuaciones siguen la formulación de cuerpo rígido de~\cite{rinaldi,zhang} con esta convención de signos.
+
+\textit{Fuerzas sobre el centro de masa.} Los cuatro rotores empujan en la dirección $+z_B$. Para el movimiento del centro de masa interesa su resultante $T=U_1$; para la rotación importa también dónde se aplica cada fuerza. Si $\boldsymbol r_i^B$ une el centro de masa con el rotor $i$ y $\sigma_i=\pm1$ indica el signo de su par de reacción sobre el cuerpo, se tiene
+\begin{align}
+T&=\sum_{i=1}^4 f_i,\label{eq:total}\\
+\boldsymbol\tau&=\sum_{i=1}^4\left[\boldsymbol r_i^B\times(f_i\boldsymbol e_3)+\sigma_i q_i\boldsymbol e_3\right].\label{eq:mezcla_fisica}
+\end{align}
+Aquí $\boldsymbol e_3=(0,0,1)^\mathsf T$ es el versor del tercer eje en el marco de cada término. En $I$ actúan el empuje rotado, el peso, el arrastre y las demás fuerzas externas $\boldsymbol F_d^I$. La segunda ley de Newton da
+\begin{equation}
+m\ddot{\boldsymbol r}
+=T\mathcal R\boldsymbol e_3-mg\boldsymbol e_3
+-D_v\dot{\boldsymbol r}+\boldsymbol F_d^I .
+\label{eq:newton}
+\end{equation}
+Se adopta $D_v=\operatorname{diag}(C_{dx},C_{dy},C_{dz})$ como aproximación lineal al arrastre cerca de estacionario, con coeficientes en $\mathrm{N\,s/m}$. Las contribuciones de viento incluidas en $\boldsymbol F_d^I$ se contabilizan una sola vez. La tercera columna de $\mathcal R$ indica qué fracción del empuje se proyecta sobre cada eje. Con $c_a=\cos a$ y $s_a=\sin a$, las tres ecuaciones de traslación son
+\begin{align}
+m\ddot x &= T(c_\psi s_\theta c_\phi+s_\psi s_\phi)
+             -C_{dx}\dot x+F_{d,x},\label{eq:trans_x}\\
+m\ddot y &= T(s_\psi s_\theta c_\phi-c_\psi s_\phi)
+             -C_{dy}\dot y+F_{d,y},\label{eq:trans_y}\\
+m\ddot z &= T c_\theta c_\phi-mg-C_{dz}\dot z+F_{d,z}.\label{eq:trans_z}
+\end{align}
+Con el vehículo nivelado, el empuje es vertical. Al inclinarlo aparece una componente horizontal y disminuye la fracción vertical. El peso aparece únicamente en \eqref{eq:trans_z} porque se eligieron ejes terrestres.
+
+\textit{Momentos alrededor del centro de masa.} Se aproxima el tensor de inercia por $J_B=\operatorname{diag}(I_x,I_y,I_z)$, suponiendo que los ejes elegidos son aproximadamente principales; los productos de inercia no se midieron. Aquí $\boldsymbol\omega=(\omega_x,\omega_y,\omega_z)^\mathsf T$ es la velocidad angular medida en $B$. Las entradas de control $\boldsymbol\tau$ y los momentos externos $\boldsymbol\tau_d$ se expresan en ese mismo marco. El balance de momento angular es
+\begin{equation}
+J_B\dot{\boldsymbol\omega}
+=\boldsymbol\tau+\boldsymbol\tau_d
+-\boldsymbol\omega\times(J_B\boldsymbol\omega).
+\label{eq:euler}
+\end{equation}
+Si $M_i=\tau_i+\tau_{d,i}$, al desarrollar el producto vectorial resultan las tres ecuaciones de rotación
+\begin{align}
+ I_x\dot\omega_x&=M_x+(I_y-I_z)\omega_y\omega_z,\label{eq:rot_x}\\
+ I_y\dot\omega_y&=M_y+(I_z-I_x)\omega_z\omega_x,\label{eq:rot_y}\\
+ I_z\dot\omega_z&=M_z+(I_x-I_y)\omega_x\omega_y.\label{eq:rot_z}
+\end{align}
+Un momento de cabeceo aumenta o disminuye la velocidad angular alrededor de $y_B$. Los productos de velocidades describen el acoplamiento entre ejes cuando el vehículo gira. Para obtener los ángulos de Euler a partir de esas velocidades se utiliza
+\begin{equation}
+\dot{\boldsymbol\eta}=
+\underbrace{\begin{bmatrix}
+1&s_\phi\tan\theta&c_\phi\tan\theta\\
+0&c_\phi&-s_\phi\\
+0&s_\phi/c_\theta&c_\phi/c_\theta
+\end{bmatrix}}_{\displaystyle W(\phi,\theta)}
+\boldsymbol\omega,\qquad c_\theta\ne0 .
+\label{eq:cinematica}
+\end{equation}
+Para escribir el mismo modelo con las aceleraciones de alabeo, cabeceo y guiñada, se toma $E=W^{-1}$. Entonces $\boldsymbol\omega=E\dot{\boldsymbol\eta}$ y la regla del producto da $\dot{\boldsymbol\omega}=E\ddot{\boldsymbol\eta}+\dot E\dot{\boldsymbol\eta}$. Se agrupan los términos conocidos a partir del estado y los momentos en
+\begin{equation}
+\boldsymbol a=
+J_B^{-1}\!\left[\boldsymbol\tau+\boldsymbol\tau_d
+-\boldsymbol\omega\times(J_B\boldsymbol\omega)\right]
+-\dot E\dot{\boldsymbol\eta}.
+\label{eq:acel_euler}
+\end{equation}
+Así $\ddot{\boldsymbol\eta}=W\boldsymbol a$. Al multiplicar por filas, las ecuaciones angulares del proyecto toman la forma
+\begin{align}
+\ddot\phi &=a_1+s_\phi\tan\theta\,a_2+c_\phi\tan\theta\,a_3,\label{eq:euler_phi}\\
+\ddot\theta &=c_\phi a_2-s_\phi a_3,\label{eq:euler_theta}\\
+\ddot\psi &=(s_\phi a_2+c_\phi a_3)/c_\theta .\label{eq:euler_psi}
+\end{align}
+En esta notación $a_1,a_2,a_3$ incluyen el término cinemático $-\dot E\dot{\boldsymbol\eta}$. Las tres ecuaciones anteriores, junto con \eqref{eq:trans_x}--\eqref{eq:trans_z}, constituyen el modelo no lineal de seis grados de libertad en coordenadas de posición y ángulos.
+
+
+\subsection{Variables y alcance del modelo}
+La formulación de cuerpo rígido describe el movimiento mediante fuerzas y momentos; el modelo empleado por el LQR es una reducción local. La Tabla~\ref{tab:variables} distingue variables físicas y supuestos.
+\begin{table}[H]\caption{Variables principales y su interpretación}\label{tab:variables}\centering\footnotesize
+\begin{tabularx}{\columnwidth}{l l X}\toprule
+Símbolo & Unidad & Significado y disponibilidad \\ \midrule
+$z,\dot z$ & m, m/s & Altura y velocidad vertical simuladas; no se dispone de sensor de altura validado. \\
+$\phi,\theta$ & rad & Roll y pitch; el MPU6050 permite estimar la actitud física. \\
+$p,q$ & rad/s & Velocidades angulares del giroscopio, tras calibración. \\
+$T,f_i$ & N & Empuje colectivo e individual; valores ideales, no medidos. \\
+$\tau_x,\tau_y$ & N m & Momentos de control alrededor de los ejes del cuerpo. \\
+$I_x,I_y$ & kg m$^2$ & Inercias supuestas para el diseño en simulación. \\
+$\tau_d$ & N m & Momento externo hipotético de viento o manguera. \\ \bottomrule
+\end{tabularx}\end{table}
+El acelerómetro responde a la gravedad y a aceleraciones del movimiento; el giroscopio mide velocidad angular y acumula deriva al integrarse. La estimación de actitud combina ambas fuentes, pero el MPU6050 no mide directamente la inercia del vehículo ni el empuje. Tampoco determina por sí solo una altura absoluta.
+
+\subsection{Cómo entran la manguera y el chorro}\label{sec:cargas}
+La manguera transmite una fuerza en el punto de sujeción. La boquilla recibe una reacción cuando acelera el agua. Para un chorro ideal que descarga a presión ambiente, con caudal volumétrico $Q_a$, densidad $\rho$ y sección de salida $A_n$, la velocidad de salida es $v_j=Q_a/A_n$. En la aproximación cuasiestacionaria para una boquilla alimentada por una manguera flexible, la magnitud de reacción equivale al flujo de cantidad de movimiento del chorro~\cite{chin}. Su dirección sobre el conjunto es opuesta a la salida del agua, de modo que
+\begin{equation}
+\boldsymbol F_j^B=-\rho Q_a v_j\,\boldsymbol n_B
+=-\frac{\rho Q_a^2}{A_n}\,\boldsymbol n_B ,
+\label{eq:chorro}
+\end{equation}
+donde $\boldsymbol n_B$ apunta en la dirección de salida del agua. El cociente $\rho Q_a^2/A_n$ se mide en newtons. Un cambio de caudal modifica esta fuerza aun si el dron conserva la actitud. Si $\boldsymbol r_h^B$ y $\boldsymbol r_n^B$ unen el centro de masa con la sujeción y la boquilla, respectivamente, las cargas hidráulicas equivalentes son
+\begin{align}
+\boldsymbol F_{\rm hid}^{I}
+&=\mathcal R(\boldsymbol F_h^B+\boldsymbol F_j^B),\label{eq:fuerza_manguera}\\
+\boldsymbol\tau_{\rm hid}^{B}
+&=\boldsymbol r_h^B\times\boldsymbol F_h^B
+ +\boldsymbol r_n^B\times\boldsymbol F_j^B .\label{eq:torque_manguera}
+\end{align}
+Aquí $\boldsymbol F_h^B$ representa la carga mecánica transmitida por la manguera suspendida, cuya tensión depende de su peso con agua, sus apoyos y su forma. Se excluye de esa carga la reacción ya contabilizada en \eqref{eq:chorro}. Una fuerza cuya línea de acción atraviesa el centro de masa modifica la traslación y produce momento nulo respecto de ese punto.
+
+Como caso particular, si la boquilla es solidaria al fuselaje y apunta hacia $+x_B$, con $\phi=\psi=0$, el chorro apunta hacia adelante y su reacción tiene componente horizontal $-(\rho Q_a^2/A_n)\cos\theta$. Al conservar solo esa carga externa en \eqref{eq:trans_x} se recupera el modelo horizontal del proyecto:
+\begin{equation}
+m\ddot x=T\sin\theta-C_{dx}\dot x
+-\frac{\rho Q_a^2}{A_n}\cos\theta .
+\label{eq:horizontal}
+\end{equation}
+En la vista lateral, $\theta$ se mide entre el eje de la boquilla y la horizontal. El empuje es perpendicular al fuselaje, de modo que forma ese mismo ángulo con la vertical. De ahí provienen el seno del empuje y el coseno de la reacción en \eqref{eq:horizontal}.
+\begin{center}
+\begin{minipage}{0.98\columnwidth}\centering
+\begin{tikzpicture}[x=1cm,y=1cm,>=stealth,font=\footnotesize]
+\draw[->,gray!80] (-2.85,0) -- (2.85,0) node[above] {$+x$};
+\draw[->,gray!80] (0,-1.35) -- (0,1.78) node[left] {$+z$};
+\draw[gray!75,line width=2.0pt] (-1.17,0.43) -- (1.30,-0.47);
+\draw[->,dashed] (1.30,-0.47) -- (2.38,-0.87) node[right] {chorro};
+\draw[->,thick] (0,0) -- (0.58,1.60) node[right] {$T$};
+\draw[->,thick] (0,0) -- (0,-1.12) node[right] {$mg$};
+\draw[->,thick] (0,0) -- (-1.74,0.63) node[left] {$\boldsymbol F_j$};
+\draw[thin] (0.88,0) arc (0:-20:0.88);
+\node at (1.08,-0.16) {$\theta$};
+\fill (0,0) circle (1.45pt);
+\end{tikzpicture}
+
+{\footnotesize Vista lateral del caso de \eqref{eq:horizontal}.
+El punto representa el centro de masa. La boquilla apunta en la
+dirección longitudinal del cuerpo. Se dibujan las líneas de acción del
+empuje, el peso y la reacción; la expresión incluye además el arrastre.}
+\end{minipage}
+\end{center}
+La dependencia cuadrática de \eqref{eq:chorro} permite estudiar el efecto de un caudal incierto. En el ensayo numérico del LQR se especifican directamente los momentos de perturbación en $\mathrm{N\,m}$. Su equivalencia con un caudal real exigiría medir las fuerzas y sus brazos.
+
+\subsection{Del equilibrio a la planta utilizada por el LQR}\label{sec:reduccion}
+Sea $\boldsymbol X=(\boldsymbol r^\mathsf T,\dot{\boldsymbol r}^\mathsf T,
+\boldsymbol\eta^\mathsf T,\boldsymbol\omega^\mathsf T)^\mathsf T$ el estado completo, y $\boldsymbol U=(T,\tau_x,\tau_y,\tau_z)^\mathsf T$ el mando. Al despejar las derivadas en \eqref{eq:newton}, \eqref{eq:euler} y \eqref{eq:cinematica} se obtiene $\dot{\boldsymbol X}=f(\boldsymbol X,\boldsymbol U,\boldsymbol d)$, donde $\boldsymbol d$ agrupa fuerzas y momentos externos. En torno a un equilibrio con $\boldsymbol d_0=\boldsymbol 0$, el desarrollo de Taylor de primer orden es
+\begin{align}
+\delta\dot{\boldsymbol X}&=A\,\delta\boldsymbol X+B\,\delta\boldsymbol U
++G\,\delta\boldsymbol d,\label{eq:lin_teoria}\\
+A&=\left.\frac{\partial f}{\partial\boldsymbol X}\right|_0,\quad
+B=\left.\frac{\partial f}{\partial\boldsymbol U}\right|_0,\quad
+G=\left.\frac{\partial f}{\partial\boldsymbol d}\right|_0 .\notag
+\end{align}
+Se elige un estacionario nominal nivelado, sin carga externa, con velocidad lineal y angular nulas. Por \eqref{eq:trans_z} y \eqref{eq:euler}, $T_0=mg$ y $\boldsymbol\tau_0=\boldsymbol 0$. Para obtener el modelo local se escribe $T=T_0+\delta T$ y se conservan los términos de primer orden. Cerca de $\phi=\theta=0$, $c_\phi c_\theta\simeq1$; los productos de velocidades en \eqref{eq:rot_x}--\eqref{eq:rot_z} son de segundo orden y $W(0,0)$ es la identidad. El simulador omite el arrastre vertical y la fuerza vertical externa, y conserva perturbaciones en alabeo y cabeceo. Para sus tres canales resulta
+\begin{align}
+\ddot z&=\delta T/m=:a_z,\label{eq:lz}\\
+I_x\ddot\phi&=\tau_\phi+d_\phi,\label{eq:lphi}\\
+I_y\ddot\theta&=\tau_\theta+d_\theta .\label{eq:ltheta}
+\end{align}
+Esta reducción explica por qué un momento de manguera puede alterar el alabeo de la simulación mientras la altura conserva su trayectoria. En el modelo completo \eqref{eq:trans_z}, una inclinación suficientemente grande o una fuerza vertical sí modifican la altura. La ecuación horizontal \eqref{eq:horizontal} queda fuera de los tres canales utilizados para calcular las ganancias.
+
+\subsection{Objetivo de control y estados realimentados}\label{sec:obj_control}
+El caso simulado pide alcanzar $z_{\rm ref}=1\,\mathrm m$ y recuperar la actitud nivelada tras retirar una carga transitoria. Para una referencia constante, el equilibrio buscado es
+\begin{equation}
+z=z_{\rm ref},\quad \phi=\theta=0,\quad
+\dot z=\dot\phi=\dot\theta=0.
+\label{eq:objetivo}
+\end{equation}
+Altura y actitud se regulan mediante tres mandos independientes. El simulador almacena $(z,\dot z,\phi,\dot\phi,\theta,\dot\theta)$ y forma el error de altura antes de aplicar la ganancia. Los vectores realimentados y las entradas son
+\begin{align}
+\boldsymbol x_z&=(z-z_{\rm ref},\dot z)^\mathsf T,&u_z&=a_z,\label{eq:error_teoria}\\
+\boldsymbol x_\phi&=(\phi,\dot\phi)^\mathsf T,&u_\phi&=\tau_\phi,\\
+\boldsymbol x_\theta&=(\theta,\dot\theta)^\mathsf T,&u_\theta&=\tau_\theta .
+\end{align}
+El controlador vertical solicita aceleración en $\mathrm{m/s^2}$ y calcula el empuje equivalente $m(g+a_z)$. Los controladores angulares solicitan momentos en $\mathrm{N\,m}$. En este experimento la posición horizontal frente a la fachada queda fuera de la realimentación.
+
+\subsection{Regulador lineal cuadrático discreto}\label{sec:lqr_teoria}
+Cada par de estados en \eqref{eq:lz}--\eqref{eq:ltheta} constituye un doble integrador. Mantener la entrada constante entre muestras permite escribir la planta nominal de cada canal como $\boldsymbol x_{k+1}=A_d\boldsymbol x_k+B_d u_k$. El LQR determina qué acción tomar ante una desviación dada mediante el costo de horizonte infinito~\cite{curso}
+\begin{equation}
+J=\sum_{k=0}^{\infty}
+\left(\boldsymbol x_k^\mathsf T Q\boldsymbol x_k+u_k^\mathsf T R u_k\right),
+\qquad u_k=-K\boldsymbol x_k .
+\label{eq:costo}
+\end{equation}
+Con $Q\succeq0$ y $R\succ0$, el primer término penaliza errores de posición o ángulo y velocidades; el segundo penaliza el esfuerzo en las unidades del canal. En altura, $K$ combina cuánto falta para llegar a la referencia y con qué velocidad se aproxima el dron. En actitud, $K$ combina inclinación y velocidad de giro para solicitar un momento corrector. La discretización, la ecuación de Riccati y los valores de $K$ aplicados aparecen en la sección~\ref{sec:diseno}. Los polos de $A_d-B_dK$ describen la dinámica local con actuadores ideales; los límites de mando se aplican después de calcular la orden.
+
+\subsection{Correspondencia con la plataforma de ensayo}
+El regulador simulado dispone de los seis estados de altura y actitud. En el prototipo, el MPU6050 mide aceleración específica y velocidad angular; la estimación de inclinación usa las señales inerciales y está expuesta a vibraciones y deriva. Para cerrar el lazo de altura también hace falta disponer de $z$ y $\dot z$. El firmware de ensayo calcula correcciones de actitud en microsegundos a partir del error angular, la velocidad angular y una integral limitada, según se detalla en la sección~\ref{sec:firmware}. El PWM registrado indica lo solicitado al ESC. Una curva empuje--PWM medida permitiría relacionarlo con $T$ y $\boldsymbol\tau$.
+
+\section{Plataforma y datos disponibles}
+El registro de banco del equipo~\cite{banco} consigna una masa de 1,039 kg con batería y ubicó el centro de equilibrio con la batería instalada. El frente se definió entre M1 y M4. Se adoptó X positivo hacia adelante e Y positivo hacia la izquierda. Las medidas indicadas son aproximadas y deben verificarse con instrumentos de mayor precisión.
+
+\begin{center}\small\setlength{\tabcolsep}{2pt}\begin{tabularx}{\columnwidth}{>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X}\hline
+Motor & X (m) & Y (m) & GPIO ESC & Giro visto desde arriba \\ \hline
+M1 & 0,1625 & -0,1655 & 10 & Antihorario \\ \hline
+M2 & -0,1580 & -0,1620 & 11 & Horario \\ \hline
+M3 & -0,1560 & 0,1540 & 12 & Antihorario \\ \hline
+M4 & 0,1670 & 0,1565 & 13 & Horario \\ \hline
+\end{tabularx}\end{center}
+\begin{center}\begin{minipage}{\columnwidth}\centering
+\includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image1.png}\par\smallskip
+{\footnotesize\raggedright Figura 1. Geometría a partir de las mediciones del equipo. El dibujo no es un plano dimensional completo.\par}
+\end{minipage}\end{center}
+
+El receptor FS-iA6B se conectó a GPIO 4, 5, 6, 7, 15 y 16 para CH1--CH6. El MPU6050 utilizó SDA en GPIO 8 y SCL en GPIO 9. Según las pruebas comunicadas, la interfaz mostró cambios de los canales y de roll/pitch al inclinar el dron; los cuatro motores se accionaron en banco. Se observaron oscilaciones y desplazamiento lateral en intentos de elevación. Estas observaciones no constituyen una medición cuantitativa de estabilidad.
+
+
+\subsection{Asignación geométrica de fuerzas para el prototipo}
+A partir de los brazos horizontales de la tabla anterior y la convención $x$ adelante, $y$ izquierda y $z$ arriba, la suma de momentos producidos por fuerzas verticales es:
+\begin{align}
+T &= f_1+f_2+f_3+f_4,\\
+\tau_x &= -0.1655f_1-0.1620f_2\notag\\
+ &\quad+0.1540f_3+0.1565f_4,\\
+\tau_y &= -0.1625f_1+0.1580f_2\notag\\
+ &\quad+0.1560f_3-0.1670f_4.
+\end{align}
+Los coeficientes son distancias aproximadas en metros y $f_i$ se expresa en newtons. Por ejemplo, aumentar $1\,\mathrm N$ en M2 manteniendo las demás fuerzas cambia roll en $-0.162\,\mathrm{N\,m}$ y pitch en $+0.158\,\mathrm{N\,m}$. Esta relación geométrica no demuestra que un cambio de PWM produzca una fuerza concreta. Para yaw debe identificarse el par de reacción. El LQR simplificado no implementa esta mezcla.
+\begin{table}[H]\caption{Procedencia y uso de parámetros}\label{tab:origen}\centering\footnotesize
+\begin{tabularx}{\columnwidth}{l X X}\toprule
+Parámetro & Valor o condición & Procedencia y limitación \\ \midrule
+Masa total & $1.039\,\mathrm{kg}$ & Comunicada con batería; aproximada. \\
+Brazos $x,y$ & Tabla de motores & Medidos respecto al equilibrio; aproximados. \\
+$I_x,I_y$ & $0.0221\,\mathrm{kg\,m^2}$ & Supuestos para simulación; no identificados. \\
+$T_s$ & $0.05\,\mathrm s$ & Elección del modelo; no equivale al período del firmware. \\
+$Q,R$ & Tabla de diseño LQR & Pesos elegidos; no son mediciones. \\
+Empuje--PWM & Pendiente & Caracterizar cada motor, ESC y hélice. \\
+Manguera & Torque hipotético & Simulación; fuerza real no medida. \\ \bottomrule
+\end{tabularx}\end{table}
+
+\subsection{Construcción y conexiones del prototipo}
+El prototipo es un cuadricóptero con estructura en X, cuatro motores brushless DJI 2212/920 kV comunicados por el equipo y ESC rotulados de 30 A. Se emplearon hélices impresas en 3D sin especificación comercial identificada. La batería mostrada por el equipo está rotulada 3S, 11,1 V y 4500 mAh; su masa comunicada es 320 g. La masa total aproximada, con batería y componentes, es 1039 g. La masa de la batería ya está incluida en el total y no debe sumarse otra vez.
+
+El frente se estableció entre M1 y M4. El MPU6050 se instaló en una placa perforada con su eje X hacia el frente según la orientación indicada por el equipo. La batería se colocó aproximadamente centrada, con su largo hacia el frente. Se informó una tierra común entre la alimentación y el ESP32; es necesario comprobar también tensiones compatibles de las señales y la alimentación antes de nuevos ensayos.
+
+\begin{center}\small\setlength{\tabcolsep}{2pt}\begin{tabularx}{\columnwidth}{>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X}\hline
+Elemento & Conexión o función registrada \\ \hline
+Receptor FS-iA6B & CH1 a CH6: GPIO 4, 5, 6, 7, 15 y 16, respectivamente. \\ \hline
+MPU6050 & I2C: SDA GPIO 8; SCL GPIO 9; alimentación y tierra comunes. \\ \hline
+ESC de M1 a M4 & Señales en GPIO 10, 11, 12 y 13, respectivamente. \\ \hline
+Transmisor FlySky & CH1 roll, CH2 pitch, CH3 gas, CH4 yaw y CH5 habilitación; CH6 auxiliar. \\ \hline
+ESP32-S3 y laptop & Telemetría por Wi-Fi y visor web; programación por USB y una función OTA experimental. \\ \hline
+\end{tabularx}\end{center}
+\subsubsection{Diagrama funcional de conexiones}
+El esquema reúne el pinout comunicado para la versión ESP32-S3. Las líneas representan señales y funciones, no sustituyen la comprobación eléctrica de cada conexión física.
+
+\begin{center}\begin{minipage}{\columnwidth}\centering
+\includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image16.png}\par\smallskip
+{\footnotesize\raggedright Figura 5. Conexiones funcionales entre receptor, ESP32-S3, MPU6050, ESC y laptop. Fuente: registro del equipo.\par}
+\end{minipage}\end{center}
+
+La alimentación de los motores pasa por los ESC; el ESP32 no alimenta directamente los motores. El equipo informó una tierra común. El esquema no establece qué módulo regulador o salida BEC alimenta cada circuito: antes de energizar se deben verificar tensiones, polaridad, niveles lógicos compatibles con 3,3 V y tierras en el montaje real. El GPIO del LED RGB depende de la variante de placa y no está confirmado.
+
+\subsection{Mediciones y calibración efectuadas}
+El punto de equilibrio se determinó con la batería instalada. Las proyecciones medidas en centímetros fueron: M1 16,25 adelante y 16,55 derecha; M2 15,80 atrás y 16,20 derecha; M3 15,60 atrás y 15,40 izquierda; M4 16,70 adelante y 15,65 izquierda. Los signos de la tabla principal siguen X adelante e Y izquierda. Las distancias radiales aproximadas se comunicaron como 22,2; 22,6; 22,3 y 22,6 cm, respectivamente; son una comprobación aproximada y no sustituyen las proyecciones utilizadas.
+
+Para el MPU6050 se capturaron seis posiciones: normal, invertida, frente arriba, parte trasera arriba, lado izquierdo arriba y lado derecho arriba. El equipo informó que la página confirmó el guardado. En otra prueba con el dron nivelado se observaron aproximadamente 5,7\ensuremath{^\circ} de roll y 0,5\ensuremath{^\circ} de pitch; se aplicó un ajuste de referencia y el usuario confirmó que el modelo acompañaba inclinaciones manuales y volvía a nivel. Una referencia visual no demuestra por sí sola exactitud absoluta ni calibración válida bajo vibración.
+
+\subsection{Recepción, motores y dificultades observadas}
+La lectura del FlySky se implementó mediante interrupciones; el equipo confirmó variaciones de los canales en la web. En reposo se observaron valores cercanos a CH1 1496 \ensuremath{\mu}s, CH2 1523--1525 \ensuremath{\mu}s y CH4 1456--1457 \ensuremath{\mu}s. Las pequeñas fluctuaciones de 1--2 \ensuremath{\mu}s entre capturas no prueban una falla; los centros distintos de 1500 \ensuremath{\mu}s justifican comprobar el centrado y la zona muerta del programa. El failsafe del receptor se configuró, pero no consta una prueba final concluyente de pérdida de señal con los valores correctos.
+
+Se comunicó funcionamiento individual de los cuatro motores y una etapa inicial de ensayo con órdenes comunes limitadas. En pruebas posteriores M2 arrancaba más tarde: en una captura se mostraron M1 1180, M2 1000, M3 1186 y M4 1130 \ensuremath{\mu}s, con CH3 en 1124 \ensuremath{\mu}s. En otra, M2 recibió 1275 \ensuremath{\mu}s mientras los demás estaban alrededor de 1437--1472 \ensuremath{\mu}s. Esas cifras son órdenes mostradas, no una medida del pulso en el cable ni de las RPM. El equipo indicó después que una parte de la diferencia coincidía con que el dron estaba inclinado; no quedó establecido que todas las causas de arranque desigual estuvieran resueltas.
+
+El equipo también observó que el MPU dejó de responder por un cable de alimentación roto; tras repararlo, la página volvió a mostrar cambios de orientación. Hubo intentos de elevación con oscilaciones, desplazamiento hacia el lado de M2 y M3 y apagado de los cuatro motores con LED rojo. No se dispone de una medición concluyente de causa ni de un registro suficiente para atribuir el apagado a batería, protección, comunicaciones o software. No hay vuelo estabilizado verificado.
+
+La conexión al receptor y la lectura IMU fueron comprobadas por observación del usuario; no se dispone de registro instrumental de empuje, RPM, inercia, latencia completa ni datos independientes de altitud. La parada desde la web depende de la comunicación y no equivale a una protección autónoma demostrada contra pérdida de radio.
+
+\subsection{Evidencia fotográfica de la plataforma física}
+Las imágenes siguientes proceden del registro fotográfico del equipo y muestran distintas etapas de montaje; por ello, la disposición de las piezas puede no coincidir con la versión final. Las fotografías documentan componentes y conexiones, pero por sí solas no demuestran funcionamiento o vuelo estable.
+
+\begin{center}\begin{minipage}{\columnwidth}\centering
+\includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image5.png}\par\smallskip
+{\footnotesize\raggedright Fotografía A. Vista general del cuadricóptero durante una etapa de montaje. Fuente: archivo del informe de fase II del equipo.\par}
+\end{minipage}\end{center}
+
+\begin{center}\begin{minipage}{\columnwidth}\centering
+\includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image6.png}\par\smallskip
+{\footnotesize\raggedright Fotografía B. Conjunto central: placa de control, receptor y cableado en la estructura. Fuente: registro del equipo.\par}
+\end{minipage}\end{center}
+
+\begin{center}\begin{minipage}{\columnwidth}\centering
+\includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image7.png}\par\smallskip
+{\footnotesize\raggedright Fotografía C. Módulo MPU6050 en placa perforada; la flecha verde señala el frente indicado para el montaje. Fuente: fotografía compartida por el equipo.\par}
+\end{minipage}\end{center}
+
+\begin{center}\begin{minipage}{\columnwidth}\centering
+\includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image8.png}\par\smallskip
+{\footnotesize\raggedright Fotografía D. ESC identificado visualmente con capacidad nominal de 30 A. Fuente: fotografía compartida por el equipo.\par}
+\end{minipage}\end{center}
+
+\begin{center}\begin{minipage}{\columnwidth}\centering
+\includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image9.png}\par\smallskip
+{\footnotesize\raggedright Fotografía E. Batería empleada en la plataforma; etiqueta 3S y 4500 mAh. Fuente: fotografía compartida por el equipo.\par}
+\end{minipage}\end{center}
+
+\subsection{Evidencia de la interfaz de telemetría}
+\begin{center}\begin{minipage}{\columnwidth}\centering
+\includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image10.png}\par\smallskip
+{\footnotesize\raggedright Captura A. Interfaz web en una prueba: se muestran lecturas del transmisor y órdenes calculadas a motores. M2 aparece en 1000 \ensuremath{\mu}s; la captura no mide el pulso eléctrico ni la velocidad real.\par}
+\end{minipage}\end{center}
+
+La interfaz permite visualizar los canales y órdenes para relacionar una acción del transmisor con el comportamiento observado. Se conservan los datos tal como aparecieron en la captura, aunque una sola imagen no determina la causa de la diferencia entre motores ni demuestra el estado actual del firmware.
+
+La Figura adicional muestra la interfaz utilizada para observar el estado del control y la parada de emergencia. La captura se obtuvo sin telemetría reciente; documenta la interfaz y no constituye una prueba de recepción en ese instante.
+
+\begin{center}\begin{minipage}{\columnwidth}\centering
+\includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image17.png}\par\smallskip
+{\footnotesize\raggedright Figura 6. Vista del panel web sin telemetría activa. Fuente: captura de la plataforma del equipo.\par}
+\end{minipage}\end{center}
+
+\subsection{Evidencias adicionales del montaje y las pruebas}
+Las fotografías y videos facilitados por el equipo documentan diversas configuraciones de la plataforma. En estas evidencias se observan el conjunto físico, una interfaz de monitoreo en la laptop, inspecciones del cableado y un soporte de ensayo. Son registros visuales: sin datos sincronizados de mando, sensor y motores no permiten identificar por sí solos el controlador activo ni calcular el desempeño del vuelo.
+
+\begin{center}\begin{minipage}{\columnwidth}\centering
+\includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image11.jpeg}\par\smallskip
+{\footnotesize\raggedright Fotografía F. Prototipo sin hélices junto a la laptop, con el modelo tridimensional visible en la interfaz. La imagen documenta el montaje del visor y la plataforma, pero una imagen fija no demuestra seguimiento dinámico.\par}
+\end{minipage}\end{center}
+
+\begin{center}\begin{minipage}{\columnwidth}\centering
+\includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image12.jpeg}\par\smallskip
+{\footnotesize\raggedright Fotografía G. Prototipo montado sobre una estructura de ensayo con varillas. La imagen documenta el soporte; sus grados de libertad, rozamiento y calibración no fueron medidos.\par}
+\end{minipage}\end{center}
+
+\begin{center}\begin{minipage}{\columnwidth}\centering
+\includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image13.jpeg}\par\smallskip
+{\footnotesize\raggedright Fotografía H. Inspección de la placa de conexiones con una punta de prueba. Esta imagen no muestra una lectura de instrumento y no acredita por sí sola continuidad o tensión.\par}
+\end{minipage}\end{center}
+
+\begin{center}\begin{minipage}{\columnwidth}\centering
+\includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image14.jpeg}\par\smallskip
+{\footnotesize\raggedright Fotografía I. Balanza con una lectura visible de 1,040 kg durante una medición del conjunto. La configuración exacta, tara y estabilidad deben confirmarse.\par}
+\end{minipage}\end{center}
+
+La lectura visible de 1,040 kg es cercana a la masa de 1,039 kg previamente comunicada. La escala mostrada indica divisiones de 5 g en el intervalo de 0 a 10 kg; por ello no corresponde interpretar la diferencia de 1 g como una variación física concluyente. Los cálculos de este informe conservan 1,039 kg para mantener coherencia con la simulación existente. En otras fotos se observan lecturas aproximadas de 0,675 a 0,700 kg con una configuración distinta; no se usan como masa total ni como empuje porque no se documentaron la tara, los componentes incluidos o el procedimiento.
+
+\subsection{Registro visual de los ensayos}
+En los videos denominados 1.17.00 PM, 1.17.06 PM, 1.17.13 PM y 1.17.51 PM se observa el dron en pruebas próximas al suelo en una zona exterior; algunas secuencias muestran cambios de posición. El material revisado no aporta una escala de altura, registro de actitud, identificación del firmware activo ni duración de vuelo estacionario que permitan cuantificar estabilidad o atribuir el comportamiento al LQR simulado. Por tanto se registran como intentos y observaciones, no como validación de vuelo estabilizado.
+
+Los videos denominados 1.18.01 PM muestran la manipulación del prototipo junto al modelo web; otros archivos muestran el dron sobre una mesa y una prueba con mando. Estas secuencias complementan las fotografías del montaje. La observación previa del equipo fue que el modelo respondía a inclinaciones manuales; para medir exactitud y latencia faltan una referencia angular independiente y registros temporales.
+
+Los videos originales acompañan la evidencia digital suministrada por el equipo y no están incrustados en este PDF. No se verificó su disponibilidad en el repositorio ni se atribuyen horas de grabación a partir del nombre de archivo.
+
+\section{Diseño e implementación del LQR discreto}\label{sec:diseno}
+Se emplean los tres canales deducidos en la sección~\ref{sec:reduccion}. La altura se regula con una aceleración vertical ideal y el alabeo y el cabeceo con dos momentos independientes. Para cada canal se discretiza la planta, se fijan los pesos del costo \eqref{eq:costo} y se calcula la ganancia mediante la ecuación de Riccati. La tabla resume los parámetros del código de simulación~\cite{repo}.
+
+\begin{center}\small\setlength{\tabcolsep}{2pt}\begin{tabularx}{\columnwidth}{>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X}\hline
+Canal & Q & R & Ganancia K \\ \hline
+Altura & diag(4; 2) & 1 & [1,8812  2,3520] \\ \hline
+Roll y pitch & diag(1; 0,2) & 4 & [0,3700  0,2091] \\ \hline
+\end{tabularx}\end{center}
+Para calcular la ganancia angular se supuso $I_x=I_y=0.0221\,\mathrm{kg\,m^2}$. Las matrices Q y R son elecciones de diseño, no parámetros medidos. El cálculo reproducible figura en calcular\_\allowbreak{}ganancias\_\allowbreak{}lqr.m. El modelo no incluye acción integral, filtro de Kalman, estimación de altura ni una matriz de mezcla de los cuatro motores; por tanto, no corresponde a LQG ni demuestra que el firmware real ejecute este LQR.
+
+\begin{center}\begin{minipage}{\columnwidth}\centering
+\includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image2.png}\par\smallskip
+{\footnotesize\raggedright Figura 2. Estructura simplificada del lazo simulado. Las perturbaciones se aplican como momentos ideales según \eqref{eq:pert_sim}.\par}
+\end{minipage}\end{center}
+
+\subsection{Punto de operación y modelo vertical}
+\begin{equation}m\ddot z=T-mg,\qquad T_0=mg.\label{eq:equilibrio}\end{equation}
+Para estudiar pequeñas desviaciones se parte de la ecuación de movimiento vertical. La masa comunicada es $m=1.039\,\mathrm{kg}$ y se toma $g=9.81\,\mathrm{m/s^2}$. En equilibrio ideal $T_0=mg\simeq10.193\,\mathrm N$; si los cuatro motores compartieran exactamente la carga, cada uno aportaría $2.548\,\mathrm N$. Es una referencia estática, no un empuje medido ni un PWM de despegue.
+Para una referencia constante definimos $a_z=T/m-g$ y $e=z-z_{\rm ref}$, de donde $\ddot e=a_z$. El estado y modelo continuo son:
+\begin{equation}\boldsymbol{x}_z=\begin{bmatrix}e&\dot e\end{bmatrix}^{\mathsf T},\quad \dot{\boldsymbol{x}}_z=A_c\boldsymbol{x}_z+B_ca_z.\label{eq:vertical}\end{equation}
+\begin{equation}A_c=\begin{bmatrix}0&1\\0&0\end{bmatrix},\quad B_c=\begin{bmatrix}0\\1\end{bmatrix}.\label{eq:ac}\end{equation}
+El primer estado es el error de altura y el segundo es la velocidad vertical. La masa se cancela al expresar la entrada como aceleración $a_z$. En un modelo con motores, límites de empuje y batería, esa simplificación no elimina la necesidad de caracterizar la masa y los actuadores.
+
+\subsection{Muestreo y modelo angular}
+\begin{equation}A_d=\begin{bmatrix}1&T_s\\0&1\end{bmatrix},\quad B_z=\begin{bmatrix}T_s^2/2\\T_s\end{bmatrix},\quad B_\eta=B_z/I.\label{eq:disc}\end{equation}
+\begin{equation}I\ddot\eta=\tau_c+\tau_d,\qquad \boldsymbol{x}_\eta=\begin{bmatrix}\eta&\dot\eta\end{bmatrix}^{\mathsf T}.\label{eq:rot}\end{equation}
+En el bloque de Simulink, los momentos externos cumplen
+\begin{equation}d_\phi=d_{\rm viento}+d_{\rm manguera},\qquad d_\theta=0.35\,d_{\rm viento}.\label{eq:pert_sim}\end{equation}
+El factor $0.35$ distribuye el viento entre ejes en este escenario. Con período de muestreo $T_s=0.05\,\mathrm s$ y entrada constante durante cada intervalo, la integración de la planta de doble integrador produce las matrices de la ecuación de discretización. Numéricamente:\begin{equation}A_d=\begin{bmatrix}1&0.05\\0&1\end{bmatrix},\quad B_z=\begin{bmatrix}0.00125\\0.05\end{bmatrix}.\end{equation}
+Para cada eje angular se adopta $I=0.0221\,\mathrm{kg\,m^2}$ como valor supuesto y $B_\eta=B_z/I=[0.0565611\; 2.2624434]^\mathsf T$. El modelo supone ángulos pequeños, ejes desacoplados y estados ideales.
+\subsection{Función de costo y ecuación de Riccati}
+Para calcular $K$ se minimiza \eqref{eq:costo} con $A_d$ y el vector de entrada de cada canal de \eqref{eq:disc}. La solución estabilizante $P$ de la ecuación algebraica de Riccati discreta satisface
+
+\begin{align}P={}&A_d^\mathsf T P A_d-A_d^\mathsf T P B_d\notag\\ &\times(R+B_d^\mathsf TPB_d)^{-1}B_d^\mathsf TP A_d+Q.\label{eq:riccati}\end{align}
+\begin{equation}K=(R+B_d^\mathsf TPB_d)^{-1}B_d^\mathsf TP A_d,\quad A_{\rm lc}=A_d-B_dK.\label{eq:k}\end{equation}
+El cálculo mediante \texttt{dlqr} se basa en esta ecuación de Riccati~\cite{dlqr}. La condición de estabilidad lineal discreta se revisa mediante los autovalores de $A_{\rm lc}$: deben tener módulo menor que uno. Esta comprobación corresponde al modelo lineal sin saturación alrededor del equilibrio; no acredita estabilidad global ni vuelo físico.
+
+\subsection{Cálculo numérico para altura}\label{sec:altura}
+Se eligen $Q_z=\operatorname{diag}(4,2)$ y $R_z=1$. Con las matrices anteriores se obtiene la solución numérica $P_z$ y la ganancia siguiente:\begin{equation}P_z\simeq\begin{bmatrix}100.020400&40.024992\\40.024992&50.040822\end{bmatrix}.\end{equation}
+\begin{equation}K_z=\begin{bmatrix}1.881224&2.352010\end{bmatrix},\quad a_k=-K_z\boldsymbol{x}_{z,k}.\end{equation}
+Los polos de $A_d-B_zK_z$ son aproximadamente $0.940024\pm0.033256j$, dentro del círculo unidad. Si la altura es menor que la referencia y la velocidad es cero, el primer término solicita aceleración positiva. El código limita esta orden ideal a $\pm4\,\mathrm{m/s^2}$.
+\subsection{Cálculo numérico para roll y pitch}\label{sec:angular}
+Se eligen $Q_\eta=\operatorname{diag}(1,0.2)$ y $R_\eta=4$. La solución y ganancia son:\begin{equation}P_\eta\simeq\begin{bmatrix}11.303874&0.911842\\0.911842&0.592571\end{bmatrix}.\end{equation}
+\begin{equation}K_\eta=\begin{bmatrix}0.370048&0.209149\end{bmatrix},\quad \tau_k=-K_\eta\boldsymbol{x}_{\eta,k}.\end{equation}
+Los polos nominales son aproximadamente $0.891424$ y $0.614458$. Si $\eta=5^\circ=0.08727\,\mathrm{rad}$ y $\dot\eta=0$, se obtiene $\tau\simeq-0.0323\,\mathrm{N\,m}$: el signo opuesto indica una acción correctora en esta convención. La simulación limita el torque a $\pm0.12\,\mathrm{N\,m}$. No es una orden PWM para un motor real.
+\subsubsection{Sustitución en el lazo cerrado}
+Al sustituir las ganancias se obtienen las matrices de lazo cerrado y los polos indicados en las secciones anteriores:\begin{align}A_{{\rm lc},z}&\simeq\begin{bmatrix}0.997648&0.047060\\-0.094061&0.882400\end{bmatrix},\\ A_{{\rm lc},\eta}&\simeq\begin{bmatrix}0.979070&0.038170\\-0.837213&0.526812\end{bmatrix}.\end{align}
+En ambos casos los autovalores tienen módulo menor que uno, por lo que el modelo lineal discreto sin saturación es asintóticamente estable alrededor del punto de operación. Esta prueba es matemática y no establece estabilidad del dron completo: no incluye incertidumbre de inercia, dinámica de ESC, hélices, retardos, vibraciones ni mezcla de actuadores.
+
+\subsection{Correspondencia con archivos de MATLAB y Simulink}
+\begin{center}\small\setlength{\tabcolsep}{2pt}\begin{tabularx}{\columnwidth}{>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X}\hline
+Cálculo o señal & Archivo o elemento & Función \\ \hline
+Masa, inercia supuesta, Q, R, K & parametros\_\allowbreak{}lqr\_\allowbreak{}uav.m & Define valores usados por el modelo. \\ \hline
+Solución de Riccati & calcular\_\allowbreak{}ganancias\_\allowbreak{}lqr.m & Usa dlqr para recalcular P, K y polos. \\ \hline
+Modelo dinámico & msfcn\_\allowbreak{}uav\_\allowbreak{}lqr.m y UAV\_\allowbreak{}LQR\_\allowbreak{}INTERACTIVO.slx & Aplica estados, saturaciones y perturbaciones ideales. \\ \hline
+Gráficas reproducibles & generar\_\allowbreak{}graficas.py y respuesta\_\allowbreak{}lqr.csv & Calcula y guarda un escenario teórico equivalente. \\ \hline
+\end{tabularx}\end{center}
+No se añade filtro de Kalman ni controlador integral: aunque esos temas aparecen en la bibliografía, no están implementados en esta versión del LQR interactivo. El ensayo HIL anterior ejecutó otro controlador, como se explica en la sección~\ref{sec:ensayo_hil}. Para llevar esta ley al dron faltaría una mezcla física de torques y empuje, estimación de estados y caracterización de cada actuador.
+
+\subsection{Control de actitud implementado en el ESP32-S3}\label{sec:firmware}
+La simulación de la sección anterior utiliza un LQR discreto. En la placa física se cargó un controlador experimental de actitud derivado de una revisión pública de Artheris\_\allowbreak{}Drone~\cite{artheris}, con ganancias adaptadas a la implementación local. La coincidencia numérica de ganancias no demuestra que sea el mismo lazo ni prueba estabilidad física.
+
+El estado de actitud empleado es $(\phi,\theta,\psi,\omega_x,\omega_y,\omega_z)^\mathsf T$, con ángulos en radianes y velocidades angulares en $\mathrm{rad/s}$. El MPU6050 aporta aceleración y velocidad; la implementación estima la orientación y convierte los errores y velocidades a grados antes de calcular las correcciones en microsegundos de PWM.
+
+Para cada eje se convierten el error angular y la velocidad angular a grados y grados por segundo. La ley experimental calcula correcciones en microsegundos de PWM; la contribución integral se limita a $\pm50\,\mu\mathrm s$ por eje y se congela cuando la mezcla no tiene margen.\begin{align}e_i[k]&=\operatorname{wrap}(r_i[k]-\eta_i[k])\frac{180}{\pi},\\u_i[k]&=K_{\eta,i}e_i[k]-K_{\omega,i}\omega_{i,\deg}[k]+K_{I,i}I_i[k],\\I_i[k+1]&=I_i[k]+e_i[k]\Delta t.\end{align}
+En el orden alabeo, cabeceo y guiñada, las ternas de ganancias del firmware son $K_\eta=(5.5,5.5,5.3)$, $K_\omega=(3.6,3.6,1.6)$ y $K_I=(0.6,0.6,0.1)$. El período nominal es $\Delta t=0.02\,\mathrm s$. Son valores de una referencia experimental, no ganancias identificadas con la planta física ni la matriz LQR de la simulación~\cite{artheris}.
+
+En la mezcla original, para colectivo $C$ y correcciones $u_r,u_p,u_y$, los incrementos y órdenes se escriben:\begin{align}\boldsymbol\Delta&=\begin{bmatrix}-u_r-u_p-u_y\\-u_r+u_p+u_y\\u_r+u_p-u_y\\u_r-u_p+u_y\end{bmatrix},\\PWM_i&=C+\alpha\Delta_i,\quad 0\leq\alpha\leq1.\end{align}La escala $\alpha$ mantiene las órdenes dentro de los límites configurados; no mide empuje ni revoluciones.
+En los registros rápidos se observaron 820 muestras armadas con colectivo superior a 1100 \ensuremath{\mu}s durante el ensayo con hélices: la mediana de alfa fue 0,244 y M4 recibió 2000 \ensuremath{\mu}s en 549 muestras. El registro sin hélices tuvo alfa = 1 en sus 719 muestras equivalentes. Los ensayos tuvieron condiciones diferentes y las órdenes PWM no miden el comportamiento real de los motores; no puede atribuirse la diferencia a un motor concreto.
+
+Posteriormente se compiló y cargó una variante experimental que reserva primero margen para roll y pitch y limita provisionalmente la corrección de yaw a \ensuremath{\pm}50 \ensuremath{\mu}s. La reproducción de los estados históricos estimó una mediana de escala de roll/pitch de 0,693, pero 483 de 820 muestras aún alcanzaron un límite. Esta reproducción conserva los estados medidos: no es una simulación cerrada ni demuestra una mejora de vuelo. La variante se verificó por compilación y pruebas de código; sigue pendiente su validación física sin hélices.
+
+La referencia de roll y pitch centrada es 0\ensuremath{^\circ} en el sistema calibrado; la inclinación de cada superficie no se almacena automáticamente como nuevo nivel. La calibración previa se guardó en el ESP32 y se observó su aplicación antes de la última carga; después de esta debe comprobarse nuevamente con el MPU conectado.
+
+\subsection{Desarrollo de las matrices y ejemplo numérico}
+El estado vertical $\boldsymbol{x}_z=[z-z_{\rm ref},v_z]^\mathsf T$ y la aceleración de entrada satisfacen $\dot z=v_z$, $\dot v_z=a_z$. La fuerza total equivalente es $T=m(g+a_z)$, con $m=1.039\,\mathrm{kg}$ y $g=9.81\,\mathrm{m/s^2}$. Las matrices continuas aparecen en \eqref{eq:ac}.
+En equilibrio $a_z=0$ y $T_0=mg=10.19259\,\mathrm N$. La distribución uniforme ideal equivale aproximadamente a $2.548\,\mathrm N$ por rotor. Esta condición no es una medición de empuje ni un PWM de vuelo.
+Como $A_c^2=0$, la discretización con retención de entrada constante conduce a las matrices de \eqref{eq:disc}. La controlabilidad del modelo vertical se verifica con:\begin{align}\mathcal C_z&=[B_z\; A_dB_z]=\begin{bmatrix}0.00125&0.00375\\0.05&0.05\end{bmatrix},\\ \det\mathcal C_z&=-0.000125.\end{align}
+Para actitud, con $I=0.0221\,\mathrm{kg\,m^2}$ supuesto, $B_\eta=B_z/I=[0.056561\;2.262443]^\mathsf T$. La matriz de controlabilidad $[B_\eta\;A_dB_\eta]$ tiene determinante aproximado $-0.255933$. Esta propiedad corresponde al subsistema idealizado.
+La ecuación de Riccati y la ganancia de altura se muestran en \eqref{eq:riccati} y en la sección~\ref{sec:altura}. Para $Q_z=\operatorname{diag}(4,2)$ y $R_z=1$, los autovalores de lazo cerrado son $0.940024\pm0.033256j$.
+Para roll o pitch, $Q_\eta=\operatorname{diag}(1,0.2)$ y $R_\eta=4$ conducen a las matrices de la sección~\ref{sec:angular} y polos $0.891424$ y $0.614458$. La estabilidad del modelo lineal discreto no garantiza la del dron real.
+Por ejemplo, si $z_{\rm ref}=1\,\mathrm m$, $z=0.8\,\mathrm m$ y $v_z=0.1\,\mathrm{m/s}$, se obtiene $a_z\simeq0.141\,\mathrm{m/s^2}$, por debajo del límite simulado de $4\,\mathrm{m/s^2}$. El empuje ideal correspondiente es $T\simeq10.339\,\mathrm N$. Se supone estado conocido sin ruido ni retardo.
+Para una perturbación angular constante $d$, sin saturación ni acción integral, el equilibrio produce $\eta_\infty=d/K_{\eta,1}$. Para $d=0.015$ y $0.025\,\mathrm{N\,m}$ se obtienen $2.32^\circ$ y $3.87^\circ$. No son mediciones de viento o manguera real.
+\subsection{Modelo HIL anterior y su relación con el LQR}
+El ensayo HIL anterior empleó doce estados de posición, ángulos de Euler, velocidad lineal y velocidad angular, en cuatro ternas. Al linealizar \eqref{eq:trans_x} y \eqref{eq:trans_y} alrededor de estacionario nivelado con $\psi_0=0$ y sin arrastre, se obtienen $\dot v_x\simeq g\theta$ y $\dot v_y\simeq-g\phi$. Estas relaciones explican el acoplamiento horizontal incluido en aquella planta. Los cuatro incrementos PWM se transformaron mediante pendientes de empuje y brazos supuestos. La placa calculó el control PWM experimental; el LQR discreto anterior se ejecuta en la PC. Son dos experimentos distintos.
+
+Con coordenadas medidas $(x_i,y_i)$ y una pendiente hipotética $s_f$ de empuje por unidad de PWM, la columna $i$ de la matriz de momentos fue $\boldsymbol G_i=s_f(y_i,-x_i,\kappa\sigma_i)^\mathsf T$. Su forma se obtiene de \eqref{eq:mezcla_fisica}. El parámetro $\kappa$ representa la relación par/empuje y $\sigma_i$ el signo supuesto de reacción. La matriz de inercia y los coeficientes de actuador no se midieron. El intercambio USB tuvo retrasos y no demostró tiempo real determinista.
+
+\section{Resultados de simulación}
+Se evaluó una referencia de 1 m durante 22 s, aplicando un torque de viento supuesto de 0,015 N\ensuremath{\cdot}m entre 5 y 9 s y un torque de manguera supuesto de 0,025 N\ensuremath{\cdot}m entre 13 y 17 s. Para el modelo y escenario incluidos, la altura máxima fue 1,004 m; el máximo de |roll| fue 2,32\ensuremath{^\circ} durante el viento y 3,87\ensuremath{^\circ} durante la manguera. Son salidas numéricas del modelo, no resultados experimentales. Tras retirar cada torque, la respuesta angular tiende a cero en el escenario simulado.
+
+\begin{center}\begin{minipage}{\columnwidth}\centering
+\includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image3.png}\par\smallskip
+{\footnotesize\raggedright Figura 3. Respuesta teórica de altura y actitud ante perturbaciones supuestas. Datos: respuesta\_\allowbreak{}lqr.csv.\par}
+\end{minipage}\end{center}
+
+\subsection{Gráfica superior: seguimiento de altura}
+El eje horizontal representa tiempo simulado en segundos y el vertical altura en metros. La línea discontinua marca una referencia constante de 1 m; la curva continua parte de cero y se aproxima a esa altura. El máximo calculado en el CSV es 1,0043 m, una desviación positiva de 0,0043 m respecto de la referencia. En este escenario la curva permanece prácticamente en 1 m después del transitorio.
+
+La altura apenas cambia cuando se activan las perturbaciones porque, en este modelo, viento y manguera se introducen como momentos angulares y el subsistema vertical es independiente. No significa que una manguera real no pueda afectar la altura. La gráfica usa altura y velocidad vertical ideales, no datos de un sensor real.
+
+\subsection{Gráfica central: roll y pitch}
+Esta gráfica expresa en grados la inclinación alrededor de los ejes roll y pitch. Entre 5 y 9 s el torque de viento supuesto produce un máximo absoluto de roll de aproximadamente 2,32\ensuremath{^\circ} y de pitch de 0,81\ensuremath{^\circ}. El programa aplica a pitch un 35 \% del torque de viento usado en roll. Tras retirar el viento, ambos ángulos regresan hacia cero; el máximo puede aparecer una muestra después del instante de retirada por la dinámica discreta.
+
+Entre 13 y 17 s se aplica el torque hipotético de manguera a roll; su valor máximo absoluto es aproximadamente 3,87\ensuremath{^\circ}. En este ejemplo no se aplica torque de manguera al canal pitch, por eso esta curva permanece cerca de cero. Al retirar la perturbación, roll tiende a la referencia. Una perturbación constante puede mantener un error mientras actúa porque este LQR no incorpora acción integral.
+
+\subsection{Gráfica inferior: perturbaciones aplicadas}
+El eje vertical muestra momentos en N\ensuremath{\cdot}m, no velocidad del viento ni caudal de agua. Se usa un escalón de 0,015 N\ensuremath{\cdot}m entre 5 y 9 s y otro de 0,025 N\ensuremath{\cdot}m entre 13 y 17 s. Ambos son valores de ensayo elegidos para la simulación y no fueron medidos en el dron. Comparar sus intervalos con los de la gráfica central permite identificar cuándo comienza la desviación y cuándo aparece la recuperación.
+
+\subsection{Experimento anterior con ESP32 y Simulink}\label{sec:ensayo_hil}
+Se realizó además un ensayo HIL por USB: Simulink simuló una planta de 12 estados y el ESP32 ejecutó un controlador PWM de referencia adaptado de~\cite{artheris}. En ese experimento la placa no controló motores físicos. No debe confundirse con el LQR interactivo presentado, que se ejecuta en la computadora. Se aplicó desde 5 s un torque hipotético de roll de 0,005 N\ensuremath{\cdot}m; las inercias y parámetros de actuadores eran supuestos.
+
+\begin{center}\begin{minipage}{\columnwidth}\centering
+\includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image4.png}\par\smallskip
+{\footnotesize\raggedright Figura 4. Ensayo HIL previo: ángulos simulados y órdenes PWM calculadas por el ESP32. Fuente: registro resultado\_\allowbreak{}hil.mat.\par}
+\end{minipage}\end{center}
+
+En la gráfica superior se muestran roll, pitch y yaw simulados; la línea vertical señala el inicio de la perturbación. La inferior representa las cuatro órdenes PWM calculadas alrededor de una referencia arbitraria de 1400 \ensuremath{\mu}s; no son señales medidas en ESC. Para 601 muestras y 12 s simulados, el registro informa pico de roll de 0,674\ensuremath{^\circ}, RMS de 0,490\ensuremath{^\circ} desde 5 s y valor final de 0,321\ensuremath{^\circ}. La perturbación se mantiene activa y el valor final no es cero; no corresponde presentar esta curva como rechazo completo.
+
+En el mismo ensayo, 361 de 601 muestras quedaron detrás del plazo objetivo acumulado. Por tanto se comprobó el intercambio con el hardware, pero no se demostró ejecución determinista en tiempo real ni funcionamiento del LQR actual en el ESP32.
+
+\section{Comparación con el sistema físico}
+\begin{center}\small\setlength{\tabcolsep}{2pt}\begin{tabularx}{\columnwidth}{>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X}\hline
+Elemento & Físico & Simulación y límite \\ \hline
+IMU & Cambios de orientación observados en la interfaz, según el equipo. & Estados disponibles idealmente; no se modelan ruido ni errores de estimación. \\ \hline
+Motores & Cuatro motores accionados; se observaron diferencias y oscilaciones. & Empuje total y torques ideales; sin modelo individual de ESC/hélice. \\ \hline
+Altura & No se confirmó un sensor de altura. & Altura conocida exactamente y controlada en simulación. \\ \hline
+Manguera & Perturbación real no caracterizada. & Torque constante hipotético, no validado con ensayo. \\ \hline
+ESP32 & Prueba HIL anterior con el control de actitud de~\cite{artheris}, comunicada por USB. & El LQR presentado corre en la PC; no se ha validado en HIL ni en vuelo. \\ \hline
+\end{tabularx}\end{center}
+La simulación permite repetir escenarios, pero las mediciones físicas son necesarias para identificar la dinámica y verificar predicciones. En particular faltan la curva empuje--PWM, inercias, respuesta de los ESC, medición de altura y caracterización de la manguera. La geometría de la figura 1 se usa en la visualización, no en una mezcla por motor del modelo LQR actual.
+
+\subsection{Qué aporta cada etapa a la siguiente}
+El prototipo proporciona masa, geometría, canales reales y comportamiento observado de sensores y motores. Estos datos permiten sustituir gradualmente parámetros supuestos y diseñar pruebas de identificación. La simulación ofrece referencias y escenarios repetibles; para contrastarla con el prototipo se requiere registrar las mismas entradas y salidas con una escala temporal común, incluidos ángulos, velocidades, órdenes PWM y condiciones de alimentación.
+
+Antes de usar el modelo para predecir el comportamiento físico se deben medir o identificar empuje frente a PWM de cada conjunto motor--hélice--ESC, inercias o su incertidumbre, retardo y saturación de actuadores. También hacen falta medición de altura, validación de signos y mezcla, y una prueba documentada de pérdida de señal. La fuerza de la manguera se debe medir o acotar cuando esté disponible; los valores usados aquí son escenarios, no identificación experimental.
+
+\section{Conclusiones y trabajo pendiente}
+Se dispone de una plataforma física instrumentada y de una simulación LQR discreta reproducible. En el escenario ideal, el modelo responde a los dos torques elegidos y muestra recuperación al retirarlos. Las hipótesis impiden trasladar esa respuesta al dron real como una garantía. Debe identificarse la planta, implementar estimación de estados y altura, integrar el LQR con actuadores y verificarlo progresivamente en simulación y banco. El vuelo estabilizado y el MRAC permanecen pendientes.
+
+\subsection{Balance final del proyecto}
+El resultado de la etapa es una plataforma física integrada y observada en ensayos, un visor de telemetría, un experimento HIL previo y un modelo LQR discreto ejecutado en simulación. El análisis numérico muestra estabilidad local del modelo supuesto y respuesta ante perturbaciones elegidas. Las evidencias físicas muestran problemas de oscilación y desplazamiento; no permiten afirmar que se haya logrado vuelo estabilizado ni validación experimental del rechazo de la manguera.
+
+Para cerrar la brecha entre ambos sistemas se requiere identificar empuje y dinámica de cada motor--ESC--hélice, verificar signos y asignación de actuadores, estimar inercias con incertidumbre, incorporar medición de altura, comprobar el failsafe y realizar ensayos instrumentados que registren referencia, IMU, salidas y alimentación. El desarrollo MRAC pertenece al objetivo posterior y no se afirma validado en este informe.
+
+\subsection{Causas no resueltas y plan de trabajo}
+Los intentos de elevación mostraron oscilaciones y desplazamiento lateral; no se dispone de una demostración verificable de vuelo estabilizado. Los registros rápidos mostraron saturación de órdenes y una corrección importante de yaw en uno de los ensayos. Los impactos, vibración, geometría de la prueba y diferencias entre ensayos impiden asignar una causa única o afirmar que un motor sea defectuoso.
+
+Antes de una nueva prueba dinámica se debe verificar de forma independiente la calibración y los ejes del MPU, el sentido de corrección de roll/pitch/yaw, las conexiones de los ESC, la integridad y sentido de hélices, las órdenes individuales, las vibraciones y el centrado de los canales. La prueba de pérdida del transmisor debe confirmar el failsafe real del receptor; la parada desde la laptop depende de la red.
+
+Para obtener un modelo físico se requiere medir empuje y tiempos de respuesta por conjunto motor--ESC--hélice, tensión de batería y momentos de inercia con incertidumbre. Se necesita instrumentación de RPM y empuje para atribuir diferencias a actuadores; la señal PWM de la página es una orden y no mide dichas magnitudes.
+
+Para integrar el LQR se deben estimar estados reales, caracterizar la asignación de fuerzas y torques, incluir saturación y retardos, verificar el controlador con datos independientes y validar el comportamiento en banco adecuado. El control de altura física requiere un sensor de altura; el efecto de la manguera requiere medir fuerzas y torques reales. Estas etapas no fueron completadas en el proyecto.
+
+\begin{thebibliography}{99}
+\bibitem{rinaldi} M. Rinaldi, S. Primatesta y G. Guglieri, ``A Comparative Study for Control of Quadrotor UAVs,'' \textit{Applied Sciences}, vol. 13, n.º 6, art. 3464, 2023. doi: \url{https://doi.org/10.3390/app13063464}.
+
+\bibitem{zhang} X. Zhang, X. Li, K. Wang y Y. Lu, ``A Survey of Modelling and Identification of Quadrotor Robot,'' \textit{Abstract and Applied Analysis}, art. 320526, 2014. doi: \url{https://doi.org/10.1155/2014/320526}.
+
+\bibitem{dlqr} The MathWorks, ``dlqr: Linear-quadratic state-feedback regulator for discrete-time state-space system.'' [En línea]. Disponible: \url{https://www.mathworks.com/help/control/ref/lti.dlqr.html}.
+
+\bibitem{glosome} Glosome, ``Drone Diagram,'' Wikimedia Commons, 2019. Imagen sin modificaciones, licencia CC BY-SA 4.0. Disponible: \url{https://commons.wikimedia.org/wiki/File:Drone_Diagram.jpg}. Licencia: \url{https://creativecommons.org/licenses/by-sa/4.0/}.
+
+\bibitem{chin} S. K. Chin, G. Jomaas y P. B. Sunderland, «Firefighter Nozzle Reaction», \textit{Fire Technology}, vol. 53, n.º 5, pp. 1907--1917, 2017. \url{https://doi.org/10.1007/s10694-017-0661-3}.
+
+\bibitem{curso} J. C. Cutipa-Luque, ``Observador de Kalman y control LQR,'' apuntes de Sistemas de Control Avanzado, Universidad Nacional de San Agustín de Arequipa, 2021, pp. 2, 13--14.
+
+\bibitem{banco} Equipo del proyecto, ``Mediciones, fotografías y observaciones de banco del cuadricóptero,'' registro de trabajo no publicado, 2026.
+
+\bibitem{repo} Equipo del proyecto, «UAV control LQR UNSA», archivos de simulación, revisión \texttt{9c27b21}. \href{https://github.com/alonsodaol/uav-control-lqr-unsa/tree/9c27b21c53a2b79e2a064941bca0a6d9c71bc2f6/MATLAB_Simulink}{GitHub, directorio MATLAB\_Simulink}.
+
+\bibitem{artheris} Diegui3o, ``Artheris\_\allowbreak{}Drone, src/manual\_\allowbreak{}mode.cpp'', revisión e00e83ed, código de referencia del control de actitud. [En línea]. Disponible: \url{https://github.com/Diegui3o/Artheris_Drone/blob/e00e83ed29721455e6dea21e861843b219056dfb/src/manual_mode.cpp}.
+\end{thebibliography}
+
+\section*{Anexo A. Enlace de repositorio del Proyecto}
+Enlace del repositorio: \url{https://github.com/alonsodaol/uav-control-lqr-unsa}. Contiene carpetas separadas para MATLAB/Simulink y el proyecto ESP32 con visor web; la copia pública del firmware requiere configurar sus credenciales.
+
+\end{document}

@@ -1,4 +1,4 @@
-#include "diego_sombra.h"
+#include "control_sombra.h"
 #include <math.h>
 
 static float limitar(float x, float min, float max)
@@ -6,31 +6,31 @@ static float limitar(float x, float min, float max)
     return x < min ? min : x > max ? max : x;
 }
 
-void diego_sombra_reiniciar(diego_sombra_t *s)
+void control_sombra_reiniciar(control_sombra_t *s)
 {
     if (s) { s->integral_roll = 0; s->integral_pitch = 0; }
 }
 
-bool diego_sombra_paso(diego_sombra_t *s, bool enabled, float dt, float gas_us,
+bool control_sombra_paso(control_sombra_t *s, bool enabled, float dt, float gas_us,
                        const float angulo[2], const float velocidad[3],
-                       const float referencia[2], diego_sombra_salida_t *out)
+                       const float referencia[2], control_sombra_salida_t *out)
 {
     if (out) { out->roll_us=0; out->pitch_us=0; out->yaw_us=0; out->saturado=false; }
     if (!s || !out || !angulo || !velocidad || !referencia || !enabled ||
         (s && (!isfinite(s->integral_roll) || !isfinite(s->integral_pitch))) ||
         !isfinite(dt) || dt < 0.0002f || dt > 0.05f ||
         !isfinite(gas_us) || gas_us < 1000.0f || gas_us > 2000.0f) {
-        diego_sombra_reiniciar(s); return false;
+        control_sombra_reiniciar(s); return false;
     }
     for (int i=0; i<2; ++i) {
         if (!isfinite(angulo[i]) || fabsf(angulo[i]) > 3.1416f ||
             !isfinite(referencia[i]) || fabsf(referencia[i]) > 0.7854f) {
-            diego_sombra_reiniciar(s); return false;
+            control_sombra_reiniciar(s); return false;
         }
     }
     for (int i=0; i<3; ++i) {
         if (!isfinite(velocidad[i]) || fabsf(velocidad[i]) > 20.0f) {
-            diego_sombra_reiniciar(s); return false;
+            control_sombra_reiniciar(s); return false;
         }
     }
     const float k = 3.27f - 1.2f/(1.0f+expf((gas_us-1429.0f)/-47.0f))
@@ -48,7 +48,7 @@ bool diego_sombra_paso(diego_sombra_t *s, bool enabled, float dt, float gas_us,
     // una referencia de CH4; aqui se omite porque el rumbo no esta validado.
     const float y=120.0f*(-g_yaw*velocidad[2]);
     if (!isfinite(r) || !isfinite(p) || !isfinite(y)) {
-        diego_sombra_reiniciar(s); return false;
+        control_sombra_reiniciar(s); return false;
     }
     // Limite diagnostico adicional, no validado para actuadores.
     out->saturado=fabsf(r)>150.0f || fabsf(p)>150.0f || fabsf(y)>150.0f;

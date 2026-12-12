@@ -87,7 +87,7 @@ function generar(p) {
     'static const float LQR_K[3][6] = {\n' + resultado.K.map(fila => '    {' + fila.map(f).join(', ') + '}').join(',\n') + '\n};\n';
   const config = `#pragma once
 // Generado por configuracion.cjs. Modificar desde el panel web.
-#define LQR_CONTROL_DIEGO ${Number(p.controlador === 'diego')}
+#define CONTROL_ACTITUD_REFERENCIA ${Number(p.controlador === 'diego')}
 #define LQR_ACTUAR ${Number(p.actuar)}
 #define LQR_PARAMETROS_MEDIDOS ${Number(p.medidos)}
 #define LQR_PERIODO_MS 20

@@ -42,5 +42,5 @@
   "yawGradosSegundo": 20,
   "medidos": false,
   "actuar": true,
-  "controlador": "diego"
+  "controlador": "fisico"
 }

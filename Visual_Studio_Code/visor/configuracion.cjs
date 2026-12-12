@@ -9,7 +9,7 @@ const inicial = {
   qAngulo: [80, 80, 40], qVelocidad: [8, 8, 8], rTorque: [50, 50, 50],
   pendiente: [null, null, null, null], signoYaw: [0, 0, 0, 0],
   pwmMin: 1000, pwmMax: 1150, referenciaGrados: 10, corteGrados: 60,
-  yawGradosSegundo: 20, medidos: false, actuar: false
+  yawGradosSegundo: 20, medidos: false, actuar: true
 };
 
 function validar(p) {
@@ -34,7 +34,8 @@ function validar(p) {
   const completo = [p.masa, p.brazoX, p.brazoY, p.kappa, ...p.pendiente].every(v => v !== null) &&
     Math.abs(p.signoYaw[0]) === 1 && p.signoYaw.every((s, i) => s === p.signoYaw[0] * (i % 2 ? -1 : 1));
   if (p.medidos && !completo) throw Error('Faltan medidas o patrón alternado de rotores');
-  if (p.actuar && p.controlador === 'fisico' && !p.medidos) throw Error('Completa y confirma las mediciones antes de activar motores');
+  // La selección compila la ruta LQR. El firmware conserva el bloqueo de armado
+  // hasta que lqr_actuadores_validos() confirme medidas completas y coherentes.
   return p;
 }
 

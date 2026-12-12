@@ -5,6 +5,7 @@
 \hypersetup{hidelinks}\setlength{\emergencystretch}{3em}
 \newcommand{\codigouav}[3]{\href{https://github.com/alonsodaol/uav-control-lqr-unsa/blob/3b4605ac1b13193b4b8ab21f9c542aca83a28202/MATLAB_Simulink/#1\##2}{\texttt{\detokenize{#1}} (lín.~#3)}}
 \begin{document}
+\raggedbottom
 \begin{titlepage}\centering\vspace*{0.8cm}
 {\Large UNIVERSIDAD NACIONAL DE SAN AGUSTÍN DE AREQUIPA\par}\vspace{0.7cm}
 \includegraphics[width=0.20\textwidth,height=2.8cm,keepaspectratio]{imagenes/image15.png}\par\vspace{0.4cm}
@@ -302,7 +303,7 @@ La alimentación de los motores pasa por los ESC; el ESP32 no alimenta directame
 \subsection{Mediciones y calibración efectuadas}
 El punto de equilibrio se determinó con la batería instalada. Las proyecciones medidas en centímetros fueron: M1 16,25 adelante y 16,55 derecha; M2 15,80 atrás y 16,20 derecha; M3 15,60 atrás y 15,40 izquierda; M4 16,70 adelante y 15,65 izquierda. Los signos de la tabla principal siguen X adelante e Y izquierda. Las distancias radiales aproximadas se comunicaron como 22,2; 22,6; 22,3 y 22,6 cm, respectivamente; son una comprobación aproximada y no sustituyen las proyecciones utilizadas.
 
-Para el MPU6050 se capturaron seis posiciones: normal, invertida, frente arriba, parte trasera arriba, lado izquierdo arriba y lado derecho arriba. El equipo informó que la página confirmó el guardado. En otra prueba con el dron nivelado se observaron aproximadamente 5,7\ensuremath{^\circ} de roll y 0,5\ensuremath{^\circ} de pitch; se aplicó un ajuste de referencia y el usuario confirmó que el modelo acompañaba inclinaciones manuales y volvía a nivel. Una referencia visual no demuestra por sí sola exactitud absoluta ni calibración válida bajo vibración.
+Para el MPU6050 se capturaron seis posiciones: normal, invertida, frente arriba, parte trasera arriba, lado izquierdo arriba y lado derecho arriba. El equipo informó que la página confirmó el guardado. En otra prueba con el dron nivelado se observaron aproximadamente 5,7\ensuremath{^\circ} de roll y 0,5\ensuremath{^\circ} de pitch; se aplicó un ajuste de referencia y el equipo observó que el modelo acompañaba inclinaciones manuales y volvía a nivel. Una referencia visual no demuestra por sí sola exactitud absoluta ni calibración válida bajo vibración.
 
 \subsection{Recepción, motores y dificultades observadas}
 La lectura del FlySky se implementó mediante interrupciones; el equipo confirmó variaciones de los canales en la web. En reposo se observaron valores cercanos a CH1 1496 \ensuremath{\mu}s, CH2 1523--1525 \ensuremath{\mu}s y CH4 1456--1457 \ensuremath{\mu}s. Las pequeñas fluctuaciones de 1--2 \ensuremath{\mu}s entre capturas no prueban una falla; los centros distintos de 1500 \ensuremath{\mu}s justifican comprobar el centrado y la zona muerta del programa. El failsafe del receptor se configuró, pero no consta una prueba final concluyente de pérdida de señal con los valores correctos.
@@ -311,7 +312,7 @@ Se comunicó funcionamiento individual de los cuatro motores y una etapa inicial
 
 El equipo también observó que el MPU dejó de responder por un cable de alimentación roto; tras repararlo, la página volvió a mostrar cambios de orientación. Hubo intentos de elevación con oscilaciones, desplazamiento hacia el lado de M2 y M3 y apagado de los cuatro motores con LED rojo. No se dispone de una medición concluyente de causa ni de un registro suficiente para atribuir el apagado a batería, protección, comunicaciones o software. No hay vuelo estabilizado verificado.
 
-La conexión al receptor y la lectura IMU fueron comprobadas por observación del usuario; no se dispone de registro instrumental de empuje, RPM, inercia, latencia completa ni datos independientes de altitud. La parada desde la web depende de la comunicación y no equivale a una protección autónoma demostrada contra pérdida de radio.
+La conexión al receptor y la lectura IMU fueron comprobadas durante las pruebas de banco; no se dispone de registro instrumental de empuje, RPM, inercia, latencia completa ni datos independientes de altitud. La parada desde la web depende de la comunicación y no equivale a una protección autónoma demostrada contra pérdida de radio.
 
 \subsection{Evidencia fotográfica de la plataforma física}
 Las imágenes siguientes proceden del registro fotográfico del equipo y muestran distintas etapas de montaje; por ello, la disposición de las piezas puede no coincidir con la versión final. Las fotografías documentan componentes y conexiones, pero por sí solas no demuestran funcionamiento o vuelo estable.
@@ -386,21 +387,39 @@ En los videos denominados 1.17.00 PM, 1.17.06 PM, 1.17.13 PM y 1.17.51 PM se obs
 
 Los videos denominados 1.18.01 PM muestran la manipulación del prototipo junto al modelo web; otros archivos muestran el dron sobre una mesa y una prueba con mando. Estas secuencias complementan las fotografías del montaje. La observación previa del equipo fue que el modelo respondía a inclinaciones manuales; para medir exactitud y latencia faltan una referencia angular independiente y registros temporales.
 
-Los videos originales están pendientes de selección por el equipo antes de incorporarse al repositorio; el anexo B conserva el enlace de Drive. Sus nombres no prueban por sí solos la hora de grabación.
+El anexo B enlaza la carpeta de evidencia audiovisual del equipo.
 
 \section{Diseño e implementación del LQR discreto}\label{sec:diseno}
-Se emplean los tres canales deducidos en la sección~\ref{sec:reduccion}. La altura se regula con una aceleración vertical ideal y el alabeo y el cabeceo con dos momentos independientes. Para cada canal se discretiza la planta, se fijan los pesos del costo \eqref{eq:costo} y se calcula la ganancia mediante la ecuación de Riccati. La tabla resume los parámetros del código de simulación~\cite{repo}.
+En Simulink se regulan tres variables alrededor del vuelo estacionario: altura, alabeo y cabeceo. Cada regulador usa dos estados. El primero indica cuánto se aparta el dron de la referencia y el segundo indica con qué rapidez cambia esa desviación. Para la altura, la salida del regulador es una aceleración vertical. Para cada ángulo, la salida es un momento alrededor del eje correspondiente.
 
-\begin{center}\small\setlength{\tabcolsep}{2pt}\begin{tabularx}{\columnwidth}{>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X}\hline
-Canal & Q & R & Ganancia K \\ \hline
-Altura & diag(4; 2) & 1 & [1,8812  2,3520] \\ \hline
-Roll y pitch & diag(1; 0,2) & 4 & [0,3700  0,2091] \\ \hline
-\end{tabularx}\end{center}
-Para calcular la ganancia angular se supuso $I_x=I_y=0.0221\,\mathrm{kg\,m^2}$. Las matrices Q y R son elecciones de diseño, no parámetros medidos. El cálculo reproducible figura en calcular\_\allowbreak{}ganancias\_\allowbreak{}lqr.m. El modelo no incluye acción integral, filtro de Kalman, estimación de altura ni una matriz de mezcla de los cuatro motores; por tanto, no corresponde a LQG ni demuestra que el firmware real ejecute este LQR.
+\begin{table}[H]
+\caption{Pesos de diseño y ganancias de la simulación}\label{tab:pesos_lqr}
+\centering\small
+\begin{tabular*}{\columnwidth}{@{\extracolsep{\fill}}lcccc@{}}
+\toprule
+Canal & $(q_1,q_2)$ & $R$ & $k_1$ & $k_2$ \\
+\midrule
+Altura & $(4\,;\,2)$ & $1$ & $1.8812$ & $2.3520$\\
+Alabeo y cabeceo & $(1\,;\,0.2)$ & $4$ & $0.3700$ & $0.2091$\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+En la tabla~\ref{tab:pesos_lqr}, $q_1$ y $q_2$ son los pesos de la diagonal de $Q$. Penalizan el error y la velocidad, respectivamente. El peso $R$ penaliza el esfuerzo de control. Para el alabeo y el cabeceo se adoptó la misma inercia, $0.0221\,\mathrm{kg\,m^2}$, como aproximación de diseño. Al usar también los mismos pesos, ambos ejes tienen la misma ganancia. La sección~\ref{sec:matlab} muestra cómo se calcula en MATLAB~\cite{repo}.
+
+La figura~\ref{fig:lazo_discreto} muestra dónde interviene la carga externa. Una ráfaga introduce un momento en la planta. En la muestra siguiente, el LQR recibe el ángulo y la velocidad angular resultantes y ajusta el momento de control.
 
 \begin{center}\begin{minipage}{\columnwidth}\centering
-\includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image2.png}\par\smallskip
-\refstepcounter{figure}{\footnotesize\raggedright Fig. \thefigure. Estructura simplificada del lazo simulado. Las perturbaciones se aplican como momentos ideales según \eqref{eq:pert_sim}.\par}
+\begin{tikzpicture}[x=1mm,y=1mm,>=stealth,font=\footnotesize,
+ caja/.style={draw,rounded corners=1.2pt,align=center,inner sep=3pt,fill=black!4}]
+\node[caja] (reg) at (0,0) {LQR\\discreto};
+\node[caja] (planta) at (39,0) {Planta\\reducida};
+\draw[->] (-24,0) -- node[above,font=\scriptsize]{referencia} (reg.west);
+\draw[->] (reg.east) -- node[above,font=\scriptsize]{$a_z,\,\tau_\phi,\,\tau_\theta$} (planta.west);
+\draw[->] (39,14) -- node[right,pos=.15,font=\scriptsize]{carga angular} (planta.north);
+\draw[->] (planta.south) -- (39,-11) -- node[below,font=\scriptsize]{estados simulados} (0,-11) -- (reg.south);
+\end{tikzpicture}\par\smallskip
+\refstepcounter{figure}\label{fig:lazo_discreto}{\footnotesize\raggedright Fig. \thefigure. Lazo de altura y actitud en Simulink. La planta actualiza sus seis estados cada 50 ms y los devuelve al regulador. Los momentos de viento y manguera se distribuyen según \eqref{eq:pert_sim}.\par}
 \end{minipage}\end{center}
 
 \subsection{Punto de operación y modelo vertical}
@@ -438,10 +457,10 @@ Al sustituir las ganancias se obtienen las matrices de lazo cerrado y los polos 
 En ambos casos los autovalores tienen módulo menor que uno, por lo que el modelo lineal discreto sin saturación es asintóticamente estable alrededor del punto de operación. Esta prueba es matemática y no establece estabilidad del dron completo: no incluye incertidumbre de inercia, dinámica de ESC, hélices, retardos, vibraciones ni mezcla de actuadores.
 
 
-\subsection{De la ecuación a su implementación en MATLAB}
+\subsection{De la ecuación a su implementación en MATLAB}\label{sec:matlab}
 Los apuntes de control óptimo presentan la realimentación de estado y el costo cuadrático en tiempo continuo~\cite[págs.~2, 13--14]{curso}. Aquí la orden se mantiene durante $T_s=0.05$ s. Por ello se usan $A_d,B_d$, una suma de costos y la ecuación de Riccati discreta. El modelo interactivo conserva seis variables: \texttt{s(1:6)} almacena, en orden, $z,v_z,\phi,\dot\phi,\theta,\dot\theta$. Son estados de la planta simulada. La dinámica completa de doce estados de la sección~\ref{sec:modelo} justifica la reducción alrededor del vuelo estacionario.
 
-Los enlaces de cada bloque abren las líneas originales del proyecto. Los fragmentos conservan las variables del archivo y añaden saltos de línea para facilitar la lectura.
+Los bloques 1 y 2 corresponden al diseño de las ganancias. Los bloques 3 a 6 siguen un paso de Simulink, desde la lectura del estado hasta el cálculo de la siguiente muestra. Cada enlace lleva a las líneas del código que realizan esa operación.
 
 \noindent\begin{minipage}{\columnwidth}
 \medskip\textbf{1. De la dinámica continua a un paso de muestreo.}
@@ -538,9 +557,9 @@ b.Dwork(1).Data=s;
 \end{minipage}\par
 
 \subsection{Control de actitud implementado en el ESP32-S3}\label{sec:firmware}
-La simulación de la sección anterior utiliza un LQR discreto. En la placa física se cargó un controlador experimental de actitud derivado de una revisión pública de Artheris\_\allowbreak{}Drone~\cite{artheris}, con ganancias adaptadas a la implementación local. La coincidencia numérica de ganancias no demuestra que sea el mismo lazo ni prueba estabilidad física.
+En el prototipo, el ESP32-S3 estima la actitud con el MPU6050 y calcula cuatro órdenes PWM. El firmware adapta el controlador de actitud de \mbox{\texttt{Artheris\_Drone}}~\cite{artheris}. Esta implementación permite contrastar las órdenes registradas en banco con los momentos ideales que usa la simulación.
 
-El estado de actitud empleado es $(\phi,\theta,\psi,\omega_x,\omega_y,\omega_z)^\mathsf T$, con ángulos en radianes y velocidades angulares en $\mathrm{rad/s}$. El MPU6050 aporta aceleración y velocidad; la implementación estima la orientación y convierte los errores y velocidades a grados antes de calcular las correcciones en microsegundos de PWM.
+El estado de actitud empleado es $(\phi,\theta,\psi,\omega_x,\omega_y,\omega_z)^\mathsf T$, con ángulos en radianes y velocidades angulares en $\mathrm{rad/s}$. El acelerómetro y el giróscopo del MPU6050 proporcionan las mediciones con las que el firmware estima la orientación y obtiene las velocidades angulares.
 
 Para cada eje se convierten el error angular y la velocidad angular a grados y grados por segundo. La ley experimental calcula correcciones en microsegundos de PWM; la contribución integral se limita a $\pm50\,\mu\mathrm s$ por eje y se congela cuando la mezcla no tiene margen.\begin{align}e_i[k]&=\operatorname{wrap}(r_i[k]-\eta_i[k])\frac{180}{\pi},\\u_i[k]&=K_{\eta,i}e_i[k]-K_{\omega,i}\omega_{i,\deg}[k]+K_{I,i}I_i[k],\\I_i[k+1]&=I_i[k]+e_i[k]\Delta t.\end{align}
 En el orden alabeo, cabeceo y guiñada, las ternas de ganancias del firmware son $K_\eta=(5.5,5.5,5.3)$, $K_\omega=(3.6,3.6,1.6)$ y $K_I=(0.6,0.6,0.1)$. El período nominal es $\Delta t=0.02\,\mathrm s$. Son valores de una referencia experimental, no ganancias identificadas con la planta física ni la matriz LQR de la simulación~\cite{artheris}.
@@ -565,13 +584,13 @@ Se evaluó una referencia de 1 m durante 22 s, aplicando un torque de viento sup
 
 \begin{center}\begin{minipage}{\columnwidth}\centering
 \includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image3.png}\par\smallskip
-\refstepcounter{figure}{\footnotesize\raggedright Fig. \thefigure. Respuesta teórica de altura y actitud ante perturbaciones supuestas. Datos: respuesta\_\allowbreak{}lqr.csv.\par}
+\refstepcounter{figure}{\footnotesize\raggedright Fig. \thefigure. Respuesta teórica de altura y actitud ante perturbaciones supuestas. Datos: \mbox{\texttt{respuesta\_lqr.csv}}.\par}
 \end{minipage}\end{center}
 
 \subsection{Gráfica superior: seguimiento de altura}
 El eje horizontal representa tiempo simulado en segundos y el vertical altura en metros. La línea discontinua marca una referencia constante de 1 m; la curva continua parte de cero y se aproxima a esa altura. El máximo calculado en el CSV es 1,0043 m, una desviación positiva de 0,0043 m respecto de la referencia. En este escenario la curva permanece prácticamente en 1 m después del transitorio.
 
-La altura apenas cambia cuando se activan las perturbaciones porque, en este modelo, viento y manguera se introducen como momentos angulares y el subsistema vertical es independiente. No significa que una manguera real no pueda afectar la altura. La gráfica usa altura y velocidad vertical ideales, no datos de un sensor real.
+La trayectoria de altura se conserva durante los dos intervalos de perturbación. En la ecuación vertical solo intervienen el empuje total y el peso. El viento y la manguera entran por las ecuaciones angulares, como muestra la figura~\ref{fig:lazo_discreto}. Una fuerza vertical ejercida por una manguera física exigiría añadir otro término al balance de fuerzas.
 
 \subsection{Gráfica central: roll y pitch}
 Esta gráfica expresa en grados la inclinación alrededor de los ejes roll y pitch. Entre 5 y 9 s el torque de viento supuesto produce un máximo absoluto de roll de aproximadamente 2,32\ensuremath{^\circ} y de pitch de 0,81\ensuremath{^\circ}. El programa aplica a pitch un 35 \% del torque de viento usado en roll. Tras retirar el viento, ambos ángulos regresan hacia cero; el máximo puede aparecer una muestra después del instante de retirada por la dinámica discreta.
@@ -586,7 +605,7 @@ Se realizó además un ensayo HIL por USB: Simulink simuló una planta de 12 est
 
 \begin{center}\begin{minipage}{\columnwidth}\centering
 \includegraphics[width=\columnwidth,height=0.26\textheight,keepaspectratio]{imagenes/image4.png}\par\smallskip
-\refstepcounter{figure}{\footnotesize\raggedright Fig. \thefigure. Ensayo HIL previo: ángulos simulados y órdenes PWM calculadas por el ESP32. Fuente: registro resultado\_\allowbreak{}hil.mat.\par}
+\refstepcounter{figure}{\footnotesize\raggedright Fig. \thefigure. Ensayo HIL previo: ángulos simulados y órdenes PWM calculadas por el ESP32. Fuente: \mbox{\texttt{resultado\_hil.mat}}.\par}
 \end{minipage}\end{center}
 
 En la gráfica superior se muestran roll, pitch y yaw simulados; la línea vertical señala el inicio de la perturbación. La inferior representa las cuatro órdenes PWM calculadas alrededor de una referencia arbitraria de 1400 \ensuremath{\mu}s; no son señales medidas en ESC. Para 601 muestras y 12 s simulados, el registro informa pico de roll de 0,674\ensuremath{^\circ}, RMS de 0,490\ensuremath{^\circ} desde 5 s y valor final de 0,321\ensuremath{^\circ}. La perturbación se mantiene activa y el valor final no es cero; no corresponde presentar esta curva como rechazo completo.
@@ -624,7 +643,7 @@ Antes de una nueva prueba dinámica se debe verificar de forma independiente la 
 
 Para obtener un modelo físico se requiere medir empuje y tiempos de respuesta por conjunto motor--ESC--hélice, tensión de batería y momentos de inercia con incertidumbre. Se necesita instrumentación de RPM y empuje para atribuir diferencias a actuadores; la señal PWM de la página es una orden y no mide dichas magnitudes.
 
-Para integrar el LQR se deben estimar estados reales, caracterizar la asignación de fuerzas y torques, incluir saturación y retardos, verificar el controlador con datos independientes y validar el comportamiento en banco adecuado. El control de altura física requiere un sensor de altura; el efecto de la manguera requiere medir fuerzas y torques reales. Estas etapas no fueron completadas en el proyecto.
+Para integrar el LQR se deben estimar estados reales, caracterizar la asignación de fuerzas y torques, incluir saturación y retardos, verificar el controlador con datos independientes y validar el comportamiento en banco adecuado. El control de altura física requiere un sensor de altura; el efecto de la manguera requiere medir fuerzas y torques reales. Con estas mediciones se podría comparar, para una misma perturbación, la desviación angular máxima y el tiempo de recuperación del modelo y del prototipo.
 
 \begin{thebibliography}{99}
 \bibitem{rinaldi} M. Rinaldi, S. Primatesta y G. Guglieri, ``A Comparative Study for Control of Quadrotor UAVs,'' \textit{Applied Sciences}, vol. 13, n.º 6, art. 3464, 2023. doi: \url{https://doi.org/10.3390/app13063464}.

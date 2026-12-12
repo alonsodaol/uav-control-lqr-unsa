@@ -3,6 +3,7 @@
 \usepackage{tikz}
 \usetikzlibrary{babel}
 \hypersetup{hidelinks}\setlength{\emergencystretch}{3em}
+\newcommand{\codigouav}[3]{\href{https://github.com/alonsodaol/uav-control-lqr-unsa/blob/3b4605ac1b13193b4b8ab21f9c542aca83a28202/MATLAB_Simulink/#1\##2}{\texttt{\detokenize{#1}} (lín.~#3)}}
 \begin{document}
 \begin{titlepage}\centering\vspace*{0.8cm}
 {\Large UNIVERSIDAD NACIONAL DE SAN AGUSTÍN DE AREQUIPA\par}\vspace{0.7cm}
@@ -436,15 +437,105 @@ Los polos nominales son aproximadamente $0.891424$ y $0.614458$. Si $\eta=5^\cir
 Al sustituir las ganancias se obtienen las matrices de lazo cerrado y los polos indicados en las secciones anteriores:\begin{align}A_{{\rm lc},z}&\simeq\begin{bmatrix}0.997648&0.047060\\-0.094061&0.882400\end{bmatrix},\\ A_{{\rm lc},\eta}&\simeq\begin{bmatrix}0.979070&0.038170\\-0.837213&0.526812\end{bmatrix}.\end{align}
 En ambos casos los autovalores tienen módulo menor que uno, por lo que el modelo lineal discreto sin saturación es asintóticamente estable alrededor del punto de operación. Esta prueba es matemática y no establece estabilidad del dron completo: no incluye incertidumbre de inercia, dinámica de ESC, hélices, retardos, vibraciones ni mezcla de actuadores.
 
-\subsection{Correspondencia con archivos de MATLAB y Simulink}
-\begin{center}\small\setlength{\tabcolsep}{2pt}\begin{tabularx}{\columnwidth}{>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X|>{\raggedright\arraybackslash}X}\hline
-Cálculo o señal & Archivo o elemento & Función \\ \hline
-Masa, inercia supuesta, Q, R, K & parametros\_\allowbreak{}lqr\_\allowbreak{}uav.m & Define valores usados por el modelo. \\ \hline
-Solución de Riccati & calcular\_\allowbreak{}ganancias\_\allowbreak{}lqr.m & Usa dlqr para recalcular P, K y polos. \\ \hline
-Modelo dinámico & msfcn\_\allowbreak{}uav\_\allowbreak{}lqr.m y UAV\_\allowbreak{}LQR\_\allowbreak{}INTERACTIVO.slx & Aplica estados, saturaciones y perturbaciones ideales. \\ \hline
-Gráficas reproducibles & generar\_\allowbreak{}graficas.py y respuesta\_\allowbreak{}lqr.csv & Calcula y guarda un escenario teórico equivalente. \\ \hline
-\end{tabularx}\end{center}
-No se añade filtro de Kalman ni controlador integral: aunque esos temas aparecen en la bibliografía, no están implementados en esta versión del LQR interactivo. El ensayo HIL anterior ejecutó otro controlador, como se explica en la sección~\ref{sec:ensayo_hil}. Para llevar esta ley al dron faltaría una mezcla física de torques y empuje, estimación de estados y caracterización de cada actuador.
+
+\subsection{De la ecuación a su implementación en MATLAB}
+Los apuntes de control óptimo presentan la realimentación de estado y el costo cuadrático en tiempo continuo~\cite[págs.~2, 13--14]{curso}. Aquí la orden se mantiene durante $T_s=0.05$ s. Por ello se usan $A_d,B_d$, una suma de costos y la ecuación de Riccati discreta. El modelo interactivo conserva seis variables: \texttt{s(1:6)} almacena, en orden, $z,v_z,\phi,\dot\phi,\theta,\dot\theta$. Son estados de la planta simulada. La dinámica completa de doce estados de la sección~\ref{sec:modelo} justifica la reducción alrededor del vuelo estacionario.
+
+Los enlaces de cada bloque abren las líneas originales del proyecto. Los fragmentos conservan las variables del archivo y añaden saltos de línea para facilitar la lectura.
+
+\noindent\begin{minipage}{\columnwidth}
+\medskip\textbf{1. De la dinámica continua a un paso de muestreo.}
+Durante un intervalo de aceleración constante, la posición cambia en $T_s v_k+\tfrac12 T_s^2 a_k$ y la velocidad en $T_s a_k$. Para una entrada angular en N\,m, la aceleración es $\tau/I$. De ahí salen las dos columnas de entrada:
+\[
+ A_d=\begin{bmatrix}1&T_s\\0&1\end{bmatrix},\quad
+ B_z=\begin{bmatrix}T_s^2/2\\T_s\end{bmatrix},\quad B_\phi=B_z/I_x .
+\]
+{\small\begin{verbatim}
+Ts=0.05; Ixx=0.0221; A=[1 Ts;0 1];
+Bz=[Ts^2/2;Ts]; Br=Bz/Ixx;
+\end{verbatim}}
+\codigouav{calcular_ganancias_lqr.m}{L2-L3}{2--3}. La masa desaparece de $B_z$ porque la entrada elegida es aceleración. Para pitch se usa la misma ganancia al suponer $I_y=I_x$.
+\end{minipage}\par
+
+\noindent\begin{minipage}{\columnwidth}
+\medskip\textbf{2. Del costo a la ganancia.}
+Si $V(x)=x^\mathsf{T}Px$ es el costo futuro óptimo, en cada muestra se minimiza el costo inmediato más el de llegar a $Ax+Bu$. Al derivar respecto de $u$ e igualar a cero se obtiene
+\[
+ (R+B^\mathsf{T}PB)u=-B^\mathsf{T}PAx .
+\]
+Así aparece el signo de $u=-Kx$. La función \texttt{dlqr} devuelve la ganancia $K$, la solución $P$ de \eqref{eq:riccati} y los polos $\lambda(A-BK)$ en ese orden~\cite{dlqr}.
+{\small\begin{verbatim}
+Qz=diag([4 2]); Rz=1;
+Qr=diag([1 .2]); Rr=4;
+[Kaltura,Paltura,polos_altura]=...
+    dlqr(A,Bz,Qz,Rz);
+[Kactitud,Pactitud,polos_actitud]=...
+    dlqr(A,Br,Qr,Rr);
+\end{verbatim}}
+\codigouav{calcular_ganancias_lqr.m}{L4-L6}{4--6}. \texttt{diag} asigna un peso a cada estado del canal. El recálculo requiere Control System Toolbox. Durante la simulación se leen las ganancias almacenadas en \codigouav{parametros_lqr_uav.m}{L6-L9}{6--9}.
+\end{minipage}\par
+
+\noindent\begin{minipage}{\columnwidth}
+\medskip\textbf{3. De una referencia de altura a una fuerza.}
+Con $e=z-z_{\rm ref}$, el primer término corrige la altura y el segundo frena el ascenso si $v_z>0$. Denotamos por $\mathrm{sat}_{b}$ el recorte al intervalo $[-b,b]$:
+\[
+ a_z=\mathrm{sat}_{4}(-K_{z,1}e-K_{z,2}v_z),\qquad
+ T=\max(0,m(g+a_z)).
+\]
+{\small\begin{verbatim}
+az=max(-4,min(4,...
+    Kz(1)*(UAV_GUI.altura-s(1))...
+    -Kz(2)*s(2)));
+empuje_total=max(0,m*(gravedad+az));
+az=empuje_total/m-gravedad;
+\end{verbatim}}
+\codigouav{msfcn_uav_lqr.m}{L30-L33}{30--33}. Para $z=0.80$ m, $z_{\rm ref}=1$ m y $v_z=0.10$ m/s, la orden vale $0.141$ m/s$^2$ y el empuje ideal es $10.339$ N. Esta fuerza representa al conjunto de cuatro rotores.
+\end{minipage}\par
+
+\noindent\begin{minipage}{\columnwidth}
+\medskip\textbf{4. De una inclinación al momento corrector.}
+La referencia angular es cero. Para $\eta\in\{\phi,\theta\}$, con ángulo en radianes y velocidad en rad/s,
+\[
+ \tau_\eta=\mathrm{sat}_{0.12}(-K_{\eta,1}\eta-K_{\eta,2}\dot\eta).
+\]
+{\small\begin{verbatim}
+tauroll=max(-.12,min(.12,...
+    -Kr(1)*s(3)-Kr(2)*s(4)));
+taupitch=max(-.12,min(.12,...
+    -Kr(1)*s(5)-Kr(2)*s(6)));
+\end{verbatim}}
+\codigouav{msfcn_uav_lqr.m}{L34}{34}. A igual inclinación, girar alejándose de la referencia aumenta la corrección. Girar hacia la referencia la reduce. El recorte expresa el límite de momento supuesto en la simulación.
+\end{minipage}\par
+
+\noindent\begin{minipage}{\columnwidth}
+\medskip\textbf{5. Del momento externo a la desviación visible.}
+El balance de Euler reducido suma el momento de control y la carga antes de dividir por la inercia:
+\[
+ \ddot\phi=(\tau_\phi+d_v+d_m)/I_x,\qquad
+ \ddot\theta=(\tau_\theta+0.35d_v)/I_y .
+\]
+{\small\begin{verbatim}
+rollacc=(tauroll+UAV_GUI.viento+...
+    UAV_GUI.manguera)/ix;
+pitchacc=(taupitch+0.35*UAV_GUI.viento)/iy;
+\end{verbatim}}
+\codigouav{msfcn_uav_lqr.m}{L35-L36}{35--36}. Los botones aplican los momentos definidos en \codigouav{abrir_lqr_interactivo.m}{L24-L25}{24--25}. Bajo un momento constante $d_v=0.015$ N\,m, el equilibrio de roll cumple $0=-K_{\eta,1}\phi_\infty+d_v$. Así, $\phi_\infty\simeq2.32^\circ$. La desviación persiste mientras actúa la carga porque el regulador carece de acción integral.
+\end{minipage}\par
+
+\noindent\begin{minipage}{\columnwidth}
+\medskip\textbf{6. De la aceleración al siguiente punto de la gráfica.}
+Por ejemplo, para roll se aplica la integración a aceleración constante del primer bloque:
+\[
+ \phi_{k+1}=\phi_k+T_s\dot\phi_k+\tfrac12T_s^2\ddot\phi_k,\quad
+ \dot\phi_{k+1}=\dot\phi_k+T_s\ddot\phi_k .
+\]
+{\small\begin{verbatim}
+s(3)=s(3)+dt*s(4)+.5*dt^2*rollacc;
+s(4)=s(4)+dt*rollacc;
+b.Dwork(1).Data=s;
+\end{verbatim}}
+\codigouav{msfcn_uav_lqr.m}{L37-L39}{37--39}. \texttt{Dwork} conserva el nuevo estado hasta el siguiente paso. En la ventana interactiva, las instrucciones de \codigouav{msfcn_uav_lqr.m}{L17-L20}{17--20} dibujan una muestra de cada dos y convierten los ángulos a grados con \texttt{180/pi}. La figura con tres gráficas de la sección de resultados se generó con \texttt{generar\_graficas.py} para repetir el mismo escenario con instantes de perturbación fijos.
+\end{minipage}\par
 
 \subsection{Control de actitud implementado en el ESP32-S3}\label{sec:firmware}
 La simulación de la sección anterior utiliza un LQR discreto. En la placa física se cargó un controlador experimental de actitud derivado de una revisión pública de Artheris\_\allowbreak{}Drone~\cite{artheris}, con ganancias adaptadas a la implementación local. La coincidencia numérica de ganancias no demuestra que sea el mismo lazo ni prueba estabilidad física.
@@ -461,15 +552,9 @@ Posteriormente se compiló y cargó una variante experimental que reserva primer
 
 La referencia de roll y pitch centrada es 0\ensuremath{^\circ} en el sistema calibrado; la inclinación de cada superficie no se almacena automáticamente como nuevo nivel. La calibración previa se guardó en el ESP32 y se observó su aplicación antes de la última carga; después de esta debe comprobarse nuevamente con el MPU conectado.
 
-\subsection{Desarrollo de las matrices y ejemplo numérico}
-El estado vertical $\boldsymbol{x}_z=[z-z_{\rm ref},v_z]^\mathsf T$ y la aceleración de entrada satisfacen $\dot z=v_z$, $\dot v_z=a_z$. La fuerza total equivalente es $T=m(g+a_z)$, con $m=1.039\,\mathrm{kg}$ y $g=9.81\,\mathrm{m/s^2}$. Las matrices continuas aparecen en \eqref{eq:ac}.
-En equilibrio $a_z=0$ y $T_0=mg=10.19259\,\mathrm N$. La distribución uniforme ideal equivale aproximadamente a $2.548\,\mathrm N$ por rotor. Esta condición no es una medición de empuje ni un PWM de vuelo.
+\subsection{Controlabilidad del modelo reducido}
 Como $A_c^2=0$, la discretización con retención de entrada constante conduce a las matrices de \eqref{eq:disc}. La controlabilidad del modelo vertical se verifica con:\begin{align}\mathcal C_z&=[B_z\; A_dB_z]=\begin{bmatrix}0.00125&0.00375\\0.05&0.05\end{bmatrix},\\ \det\mathcal C_z&=-0.000125.\end{align}
 Para actitud, con $I=0.0221\,\mathrm{kg\,m^2}$ supuesto, $B_\eta=B_z/I=[0.056561\;2.262443]^\mathsf T$. La matriz de controlabilidad $[B_\eta\;A_dB_\eta]$ tiene determinante aproximado $-0.255933$. Esta propiedad corresponde al subsistema idealizado.
-La ecuación de Riccati y la ganancia de altura se muestran en \eqref{eq:riccati} y en la sección~\ref{sec:altura}. Para $Q_z=\operatorname{diag}(4,2)$ y $R_z=1$, los autovalores de lazo cerrado son $0.940024\pm0.033256j$.
-Para roll o pitch, $Q_\eta=\operatorname{diag}(1,0.2)$ y $R_\eta=4$ conducen a las matrices de la sección~\ref{sec:angular} y polos $0.891424$ y $0.614458$. La estabilidad del modelo lineal discreto no garantiza la del dron real.
-Por ejemplo, si $z_{\rm ref}=1\,\mathrm m$, $z=0.8\,\mathrm m$ y $v_z=0.1\,\mathrm{m/s}$, se obtiene $a_z\simeq0.141\,\mathrm{m/s^2}$, por debajo del límite simulado de $4\,\mathrm{m/s^2}$. El empuje ideal correspondiente es $T\simeq10.339\,\mathrm N$. Se supone estado conocido sin ruido ni retardo.
-Para una perturbación angular constante $d$, sin saturación ni acción integral, el equilibrio produce $\eta_\infty=d/K_{\eta,1}$. Para $d=0.015$ y $0.025\,\mathrm{N\,m}$ se obtienen $2.32^\circ$ y $3.87^\circ$. No son mediciones de viento o manguera real.
 \subsection{Modelo HIL anterior y su relación con el LQR}
 El ensayo HIL anterior empleó doce estados de posición, ángulos de Euler, velocidad lineal y velocidad angular, en cuatro ternas. Al linealizar \eqref{eq:trans_x} y \eqref{eq:trans_y} alrededor de estacionario nivelado con $\psi_0=0$ y sin arrastre, se obtienen $\dot v_x\simeq g\theta$ y $\dot v_y\simeq-g\phi$. Estas relaciones explican el acoplamiento horizontal incluido en aquella planta. Los cuatro incrementos PWM se transformaron mediante pendientes de empuje y brazos supuestos. La placa calculó el control PWM experimental; el LQR discreto anterior se ejecuta en la PC. Son dos experimentos distintos.
 
